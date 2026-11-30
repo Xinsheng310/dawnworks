@@ -1,0 +1,58 @@
+Dawnworks is licensed in three parts.
+
+====================================================================
+1. Source code: MIT License
+====================================================================
+
+Applies to the code in this repository, including:
+  godot/scripts/, godot/shaders/, godot/scenes/, godot/project.godot,
+  godot/export_presets.cfg, tools/, and the Blender / Python / shell
+  scripts in art/.
+
+MIT License
+
+Copyright (c) 2026 Xinsheng
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+====================================================================
+2. Art: Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0)
+====================================================================
+
+Applies to the game's own art:
+  godot/assets/parts/, godot/assets/room/, godot/assets/fx/,
+  godot/assets/tex/ (models, textures, sprite sheets),
+  and the images in docs/concept/ and docs/lookdev/.
+
+Copyright (c) 2026 Xinsheng
+
+You may share and adapt this art for non-commercial purposes, as long as you
+give appropriate credit ("Dawnworks by Xinsheng"), link to the license, and
+indicate if changes were made. Commercial use is not permitted.
+
+Full license text: https://creativecommons.org/licenses/by-nc/4.0/legalcode
+
+====================================================================
+3. Third-party files (their own licenses apply)
+====================================================================
+
+  godot/assets/audio/  Sound effects, CC0 1.0 (public domain), from
+                       OpenGameArt. Authors listed in docs/credits.md.
+  godot/assets/fonts/  Cubic 11, SIL Open Font License 1.1.
+                       See godot/assets/fonts/OFL.txt.

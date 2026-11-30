@@ -1,0 +1,6 @@
+build/
+godot/.godot/
+__pycache__/
+*.blend1
+*.tmp
+scratch/
