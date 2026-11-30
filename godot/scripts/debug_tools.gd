@@ -202,6 +202,12 @@ func _demo(style: String) -> void:
 		main._sync_nodes()
 		main._refresh_power()
 		await get_tree().create_timer(1.0).timeout
+		if main._can_preview():
+			# 點火前先按「預覽滑動」給觀眾看零件會被推到哪裡，再切回現在
+			main._toggle_preview()
+			await get_tree().create_timer(1.8).timeout
+			main._toggle_preview()
+			await get_tree().create_timer(0.8).timeout
 		await main._ignite()
 		if main.phase == "pick":
 			# 一個一個選給觀眾看，再按「帶走」。
