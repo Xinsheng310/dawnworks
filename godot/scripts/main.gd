@@ -60,6 +60,7 @@ var read_offer := -1             # 最後點到的零件（下方黑邊顯示它
 var preview_on := false          # 正在預覽滑動後的樣子（按上方的預覽按鈕切換，鍵盤是 V）
 var _lamps_preview := false      # 燈號目前是不是畫在「滑動之後」的位置
 var _preview := {}               # run_state.preview() 的結果，盤面有變動時重算
+var _ending := ""                # 通關後的結尾畫面："dawn"（天亮）→ "thanks"（感謝遊玩）
 var _tut_rest := false           # 開局引導的第三步：兩個齒輪接好了，請玩家把桌上剩下的零件也掛上去
 
 
@@ -266,10 +267,24 @@ func _win() -> void:
 	tween.tween_method(world.set_dawn, 0.0, 1.0, 4.0 / speed)
 	world.fx.play("steam_puff", world.boiler_pos + Vector3(1.0, 3.5, 1.0), 5.0, 1.6)
 	await _wait(2.5)
-	hud.banner = "06:00"
-	hud.banner_sub = T.t("Dawn. The clock runs again.  Click to work another night.")
-	hud.banner_color = Hud.AMBER
+	_show_ending("dawn")
 	busy = false
+	# 天亮的字停一下，再換成感謝遊玩。玩家這段時間點擊重開的話就不換了。
+	await _wait(3.5)
+	if phase == "won":
+		_show_ending("thanks")
+
+
+## 通關後的結尾大字。切換語言時也用它重寫一次。
+func _show_ending(step: String) -> void:
+	_ending = step
+	hud.banner_color = Hud.AMBER
+	if step == "dawn":
+		hud.banner = "06:00"
+		hud.banner_sub = T.t("Dawn. The clock runs again.")
+	else:
+		hud.banner = T.t("THANK YOU FOR PLAYING")
+		hud.banner_sub = T.t("Made for GitHub Game Off 2026.  Click to work another night.")
 
 
 # ---------------------------------------------------------------- 回合
@@ -862,7 +877,7 @@ func toggle_language() -> void:
 			hud.banner = T.t("THE CLOCK STOPPED AT %s") % state.hour()
 			hud.banner_sub = T.t("Score %d, target %d.  Click to try another night.") % [state.score, state.target()]
 		"won":
-			hud.banner_sub = T.t("Dawn. The clock runs again.  Click to work another night.")
+			_show_ending(_ending)
 
 
 func handle_click() -> void:
@@ -1124,7 +1139,8 @@ func _confirm_pick() -> void:
 func _update_hud() -> void:
 	if state == null or not hud.show_status:
 		return
-	hud.hour = state.hour() if state.round_no > 0 else ""
+	# 通關之後鐘已經走到 06:00（state 還停在最後一個小時）。
+	hud.hour = "06:00" if phase == "won" else (state.hour() if state.round_no > 0 else "")
 	hud.target = state.target() if state.round_no > 0 else 0
 	hud.score = shown_score
 	hud.info_title = ""
