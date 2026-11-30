@@ -307,7 +307,7 @@ func _autotest() -> void:
 	_check(crate.hand.size() == kept + 3 and crate.fallen.is_empty(), "下個小時桌上是上次沒用到的加上挑的 3 個；沒挑回來的就沒了")
 	crate.fault = "oil"
 	crate.fallen = []
-	crate._make_offers()
+	crate.make_offers()
 	var specials_have_variant := true
 	for part in crate.offers:
 		if Parts.build(part) != "basic" and part.variant == "":

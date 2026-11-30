@@ -286,7 +286,7 @@ func ignite() -> Dictionary:
 	elif round_no >= ROUNDS:
 		phase = "won"
 	else:
-		_make_offers()
+		make_offers()
 		phase = "pick"
 	return result
 
@@ -300,7 +300,7 @@ func owned() -> Array:
 ##   1. 剛才被推出面板的零件先放進去（最多 2 個，成長比較多的優先），不挑就沒了。
 ##   2. 至少 2 個基本零件，確保接得了線。
 ##   3. 其他是特殊零件；玩家已經有的流派比較常出現；故障回合之後一定帶變體。
-func _make_offers() -> void:
+func make_offers() -> void:
 	offers = []
 	fallen.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
 		var x_score := int(x.perm) + (5 if x.variant != "" else 0) + (3 if Parts.build(x) != "basic" else 0)

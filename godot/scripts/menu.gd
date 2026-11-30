@@ -51,7 +51,7 @@ func open_pause() -> void:
 	main.held_uid = -1
 	main.preview_on = false
 	_from = ""
-	main._sfx("ui")
+	main.sfx("ui")
 	open("pause")
 	Engine.time_scale = 0.0
 
@@ -67,7 +67,7 @@ func update_hud() -> void:
 		return
 	hud.menu_index = clampi(hud.menu_index, 0, hud.menu_items.size() - 1)
 	# 剛換選單時，滑鼠停的位置不該直接選到新選單的某一項。
-	var m: Vector2 = main._mouse_window()
+	var m: Vector2 = main.mouse_window()
 	if not main.key_mode and m != _mouse:
 		_mouse = m
 		for k in hud.menu_rects.size():
@@ -137,10 +137,10 @@ func action(act: String) -> void:
 	match act:
 		"up":
 			hud.menu_index = posmod(hud.menu_index - 1, items.size())
-			main._sfx("ui", 1.1, -6.0)
+			main.sfx("ui", 1.1, -6.0)
 		"down":
 			hud.menu_index = posmod(hud.menu_index + 1, items.size())
-			main._sfx("ui", 1.1, -6.0)
+			main.sfx("ui", 1.1, -6.0)
 		"left", "prev":
 			_adjust(id, -1)
 		"right", "next":
@@ -156,7 +156,7 @@ func click() -> void:
 	if locked:
 		return
 	var hud = main.hud
-	var m: Vector2 = main._mouse_window()
+	var m: Vector2 = main.mouse_window()
 	var items := _entries_for(which)
 	for k in mini(hud.menu_rects.size(), items.size()):
 		var r: Dictionary = hud.menu_rects[k]
@@ -179,10 +179,10 @@ func click() -> void:
 
 func back() -> void:
 	if which == "settings":
-		main._sfx("ui")
+		main.sfx("ui")
 		open(_from if _from != "" else "title")
 	elif which == "pause":
-		main._sfx("ui")
+		main.sfx("ui")
 		close()
 
 
@@ -192,52 +192,52 @@ func _adjust(id: String, step: int) -> void:
 		"volume", "brightness":
 			SaveStore.adjust(id, step)
 		"language":
-			main._toggle_language()
+			main.toggle_language()
 			return
 		_:
 			return
-	SaveStore.apply_settings(main._brightness)
-	main._sfx("ui")
+	SaveStore.apply_settings(main.brightness_mat)
+	main.sfx("ui")
 
 
 func _pick(id: String) -> void:
 	match id:
 		"continue":
-			main._sfx("ui")
+			main.sfx("ui")
 			main.continue_run()
 		"new":
 			# 有存檔時要按兩次，免得不小心蓋掉
 			if _save_hour != "" and not _is_armed("new"):
 				_arm("new")
-				main._sfx("ui")
+				main.sfx("ui")
 				return
-			main._sfx("ui")
+			main.sfx("ui")
 			main.start_run(true)
 		"settings":
-			main._sfx("ui")
+			main.sfx("ui")
 			_from = which
 			open("settings")
 		"back":
 			back()
 		"resume":
-			main._sfx("ui")
+			main.sfx("ui")
 			close()
 		"restart":
 			if not _is_armed("restart"):
 				_arm("restart")
-				main._sfx("ui")
+				main.sfx("ui")
 				return
 			main.start_run(false)
 		"quit":
-			main._sfx("ui")
+			main.sfx("ui")
 			close()
-			main._enter_title()
+			main.enter_title()
 		"language":
-			main._toggle_language()
+			main.toggle_language()
 		"tutorial":
 			main.reset_tutorial()
 			_tutorial_reset = true
 		"volume", "brightness":
 			SaveStore.adjust(id, 1, true)
-			SaveStore.apply_settings(main._brightness)
-			main._sfx("ui")
+			SaveStore.apply_settings(main.brightness_mat)
+			main.sfx("ui")

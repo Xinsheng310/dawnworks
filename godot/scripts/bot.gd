@@ -122,7 +122,7 @@ static func play_run(seed_value: int, style: String, stop_on_fail := true) -> Di
 				break
 			# 繼續玩下去看分數：當成有過關。
 			if r < RunState.ROUNDS - 1:
-				state._make_offers()
+				state.make_offers()
 				state.phase = "pick"
 		if state.phase == "pick":
 			state.choose(choose(state, style))

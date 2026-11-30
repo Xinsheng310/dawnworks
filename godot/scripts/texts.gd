@@ -159,11 +159,6 @@ static func t(text: String) -> String:
 	return text
 
 
-## 語言切換鈕上要寫的字：寫的是「按了會換成什麼」。
-static func other_language_label() -> String:
-	return "中文" if lang == "en" else "English"
-
-
 static func toggle() -> void:
 	lang = "zh" if lang == "en" else "en"
 	_save()

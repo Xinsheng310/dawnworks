@@ -60,8 +60,8 @@ var preview_label := ""
 var preview_active := false    # 實心（正在預覽）
 var preview_hot := false
 var preview_rect := Rect2()
-var lang_rect := Rect2()       # 左上角那顆鈕的範圍：主畫面是語言切換，遊戲中是選單
-var lang_hot := false          # 游標在那顆鈕上
+var menu_button_rect := Rect2()  # 左上角選單鈕的範圍（只有遊戲中才有，主畫面是空的）
+var menu_button_hot := false     # 游標在選單鈕上
 var corner_label := ""         # 左上角那顆鈕的字；空字串就不畫這顆鈕
 
 # 選單（主畫面、設定、暫停）。main.gd 每一幀填 menu_items；這裡畫出來，並記下每一項的範圍給 main.gd 判斷點到哪裡。
@@ -142,14 +142,14 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 46), top_center, HORIZONTAL_ALIGNMENT_CENTER, W, 44, WHITE)
 
 	# 選單鈕：遊戲中放在時間右邊。主畫面沒有這顆鈕（語言在設定裡切換）。
-	lang_rect = Rect2()
+	menu_button_rect = Rect2()
 	if corner_label != "":
 		var label_x := 176.0 if show_status else MARGIN
 		var lang_size := small()
-		lang_rect = Rect2(label_x - 8.0, 8.0, text_width(corner_label, lang_size) + 16.0, 44.0)
-		draw_rect(lang_rect, AMBER if lang_hot else DIM, false, 2.0)
+		menu_button_rect = Rect2(label_x - 8.0, 8.0, text_width(corner_label, lang_size) + 16.0, 44.0)
+		draw_rect(menu_button_rect, AMBER if menu_button_hot else DIM, false, 2.0)
 		draw_string(font, Vector2(label_x, 40.0 if touch else 38.0), corner_label, HORIZONTAL_ALIGNMENT_LEFT, -1, lang_size,
-				AMBER if lang_hot else DIM)
+				AMBER if menu_button_hot else DIM)
 
 	_draw_buttons()
 	_draw_guide()
@@ -274,8 +274,8 @@ func _draw_guide() -> void:
 		_draw_hints(pad_hints, H - BOTTOM_BAR + 34.0, true)
 	if guide == "":
 		return
-	# 放在左邊的語言鈕和右邊的分數中間的空位
-	var left := lang_rect.end.x + 16.0
+	# 放在左邊的選單鈕和右邊的分數中間的空位
+	var left := menu_button_rect.end.x + 16.0
 	var right := W - MARGIN - 16.0
 	if show_status and top_center == "":
 		right -= text_width(T.t("TARGET %d / SCORE %d") % [target, score], 44)

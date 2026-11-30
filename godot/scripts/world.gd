@@ -50,7 +50,6 @@ var front_camera: Camera3D        # 前景層的鏡頭（在另一個畫面裡�
 var bg_material: ShaderMaterial   # 背景後製（霧氣、顆粒）的材質，main.gd 給的
 var room: Node3D
 var font: Font
-var atmosphere: Node3D = null     # 舊的空間感節點；新場景改用烤好的霧氣圖，這裡保留欄位給舊程式判斷
 var boiler_out: Node3D
 var boiler_pos := BOILER_FIRE
 var clock_center := CLOCK_CENTER
@@ -594,9 +593,6 @@ func cell_odd(i: int) -> bool:
 	return (i % Board.N + i / Board.N) % 2 == 1
 
 
-## 齒輪要和隔壁咬合：相鄰的格子差半個齒。
-func cell_spin(i: int) -> float:
-	return GEAR_PHASE if cell_odd(i) else 0.0
 
 
 ## 相鄰的齒輪轉的方向相反。
@@ -827,14 +823,6 @@ func hide_ghost() -> void:
 		_ghost.visible = false
 
 
-## 每個預告箭頭在場景裡的位置。
-func arrow_positions() -> Array[Vector3]:
-	var list: Array[Vector3] = []
-	for arrow in _arrows:
-		list.append(arrow.position)
-	return list
-
-
 ## 箭頭閃一下（滑動發生的那一刻）。
 func flash_arrows() -> void:
 	for arrow in _arrows:
@@ -870,15 +858,6 @@ func set_boiler_row(row: int) -> void:
 func set_boiler_running(on: bool) -> void:
 	if boiler_out != null:
 		set_running(boiler_out, (1.5 * (-1.0 if (_boiler_row + 1) % 2 == 1 else 1.0)) if on else 0.0)
-
-
-## 鐘塔的機構：舊場景每過一個小時會裝上一段。新場景還沒有這一組，先留著空的函式。
-func show_segment(_n: int) -> void:
-	pass
-
-
-func hide_segments() -> void:
-	pass
 
 
 # ---------------------------------------------------------------- 蒸汽、火花、跳出來的分數

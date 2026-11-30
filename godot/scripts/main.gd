@@ -56,7 +56,7 @@ var key_hand := 0                # 游標在桌上那一排的第幾個
 var _stick := Vector2i.ZERO      # 左搖桿現在推的方向（推到底才算）
 var _stick_next := 0.0           # 一直推著時，下一次再移動一格的時間
 var menus: Menu                  # 主畫面、設定、暫停選單
-var _brightness: ShaderMaterial   # 蓋在整個畫面上的亮度 shader
+var brightness_mat: ShaderMaterial   # 蓋在整個畫面上的亮度 shader
 var _stick_ready := {}           # 每支手把的搖桿有沒有回到中間過。有些手把在網頁上沒動時就回報 -1，不擋掉的話游標會一直往角落跑
 var picked: Array[int] = []      # 選零件時已經選取的位置
 var read_offer := -1             # 最後點到的零件（下方黑邊顯示它的說明；手機沒有游標，靠這個）
@@ -113,9 +113,9 @@ func _ready() -> void:
 	screen.stretch_mode = TextureRect.STRETCH_SCALE
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_brightness = ShaderMaterial.new()
-	_brightness.shader = load("res://shaders/brightness.gdshader")
-	screen.material = _brightness
+	brightness_mat = ShaderMaterial.new()
+	brightness_mat.shader = load("res://shaders/brightness.gdshader")
+	screen.material = brightness_mat
 	add_child(screen)
 	# 介面直接畫在視窗上（1280×720），字才夠大、夠清楚。
 	hud = Hud.new()
@@ -139,9 +139,9 @@ func _ready() -> void:
 	var tools := DebugTools.new()
 	tools.main = self
 	add_child(tools)
-	SaveStore.apply_settings(_brightness)
+	SaveStore.apply_settings(brightness_mat)
 	_start_ambience()
-	_enter_title()
+	enter_title()
 	_warm_up()
 
 
@@ -159,7 +159,7 @@ func _wait(seconds: float) -> void:
 
 # ---------------------------------------------------------------- 主畫面、開始、結束
 
-func _enter_title() -> void:
+func enter_title() -> void:
 	_clear_scene()
 	state = null
 	phase = "title"
@@ -188,7 +188,6 @@ func _clear_scene() -> void:
 	held_uid = -1
 	preview_on = false
 	world.show_crate(false)
-	world.hide_segments()
 	world.set_dawn(0.0)
 	world.set_arrows([])
 	world.set_cell_lamps({})
@@ -241,7 +240,7 @@ func continue_run() -> void:
 func reset_tutorial() -> void:
 	for flag in ["tut_basic", "tut_pick", "tut_shift"]:
 		T.set_flag(flag, false)
-	_sfx("ui")
+	sfx("ui")
 
 
 func _lose() -> void:
@@ -303,7 +302,7 @@ func _show_round() -> void:
 	world.set_jam(state.board.jam_center)
 	world.set_clock(float(state.round_no) + 21.0)
 	if state.round_no > 1:
-		_sfx("hour", 1.0, -4.0)
+		sfx("hour", 1.0, -4.0)
 	_sync_nodes()
 	_refresh_power()
 	world.set_arrows(state.shifts)
@@ -409,9 +408,9 @@ func _process(delta: float) -> void:
 		if note != "" and Time.get_ticks_msec() / 1000.0 < _note_until:
 			hud.info_title = ""
 			hud.info_text = note
-	hud.lang_hot = hud.lang_rect.has_point(_mouse_window())
-	hud.preview_hot = hud.preview_rect.has_point(_mouse_window())
-	hud.main_hot = hud.main_rect.has_point(_mouse_window())
+	hud.menu_button_hot = hud.menu_button_rect.has_point(mouse_window())
+	hud.preview_hot = hud.preview_rect.has_point(mouse_window())
+	hud.main_hot = hud.main_rect.has_point(mouse_window())
 	if not _can_preview():
 		preview_on = false
 	# 右下角的按鈕：擺放時是「點火」和「預覽滑動」，選零件時是「帶走這 3 個」。
@@ -638,7 +637,7 @@ func _mouse() -> Vector2:
 
 
 ## 游標在視窗（1280×720）裡的位置，用來判斷有沒有點到介面上的按鈕。
-func _mouse_window() -> Vector2:
+func mouse_window() -> Vector2:
 	return get_viewport().get_mouse_position()
 
 
@@ -864,7 +863,7 @@ func _hand_action(action: String) -> void:
 			held_uid = -1 if uid == held_uid else uid
 			if held_uid >= 0:
 				key_zone = "board"           # 拿起來之後回到面板上剛才那一格，選要放哪裡
-				_sfx("take")
+				sfx("take")
 
 
 ## 從面板走到桌上那一排：停在畫面上最靠近游標那一格的零件上。
@@ -887,7 +886,7 @@ func _cycle_held(step: int) -> void:
 	k = 0 if k < 0 else posmod(k + step, state.hand.size())
 	held_uid = state.hand[k].uid
 	key_hand = k
-	_sfx("ui")
+	sfx("ui")
 
 
 ## 點火要按兩次，免得不小心按到就把這一班賠掉。
@@ -900,7 +899,7 @@ func _ignite_pressed() -> void:
 		_ignite()
 	else:
 		_armed_until = now + 4.0
-		_sfx("ui")
+		sfx("ui")
 
 
 ## 這回合可不可以預覽滑動：要在擺放階段、有排會滑動、而且不是停電。
@@ -914,13 +913,13 @@ func _toggle_preview() -> void:
 		return
 	preview_on = not preview_on
 	held_uid = -1
-	_sfx("ui")
+	sfx("ui")
 
 
 ## 切換英文／繁體中文，並把已經顯示在畫面上的大字換成新的語言。
-func _toggle_language() -> void:
+func toggle_language() -> void:
 	T.toggle()
-	_sfx("ui")
+	sfx("ui")
 	match phase:
 		"title":
 			hud.banner = T.t("DAWNWORKS")
@@ -934,7 +933,7 @@ func _toggle_language() -> void:
 
 func _click() -> void:
 	# 左上角的選單鈕（只有遊戲中才有）。
-	if hud.lang_rect.has_area() and hud.lang_rect.has_point(_mouse_window()):
+	if hud.menu_button_rect.has_area() and hud.menu_button_rect.has_point(mouse_window()):
 		if not menus.is_open():
 			menus.open_pause()
 		else:
@@ -943,10 +942,10 @@ func _click() -> void:
 	if menus.is_open():
 		menus.click()
 		return
-	if hud.preview_rect.has_point(_mouse_window()):
+	if hud.preview_rect.has_point(mouse_window()):
 		_toggle_preview()
 		return
-	if hud.main_rect.has_point(_mouse_window()):
+	if hud.main_rect.has_point(mouse_window()):
 		# 右下角的主要按鈕：選零件時是「帶走」，擺放時是「點火」（要按兩次）。
 		if phase == "pick":
 			if picked.size() == state.picks_needed():
@@ -1005,7 +1004,7 @@ func _drop_held() -> void:
 		return
 	if state.place(_hand_index(held_uid), hover_cell):
 		held_uid = -1
-		_sfx("drop" if how == "replace" else "place", randf_range(0.92, 1.08))
+		sfx("drop" if how == "replace" else "place", randf_range(0.92, 1.08))
 		_sync_nodes()
 		_refresh_power()
 
@@ -1017,7 +1016,7 @@ func _take(cell: int) -> void:
 		_say(T.t("Old parts stay. Hang a new part over one to replace it."))
 		return
 	held_uid = part.uid
-	_sfx("take")
+	sfx("take")
 	_sync_nodes()
 	_refresh_power()
 
@@ -1039,7 +1038,7 @@ func _start_ambience() -> void:
 
 
 ## 播放音效。檔案放在 assets/audio/<名稱>.ogg 或 .wav；沒有檔案就不出聲。
-func _sfx(sound: String, pitch := 1.0, volume_db := 0.0) -> void:
+func sfx(sound: String, pitch := 1.0, volume_db := 0.0) -> void:
 	if not _audio.has(sound):
 		_audio[sound] = null
 		for ext in ["ogg", "wav", "mp3"]:
@@ -1089,7 +1088,7 @@ func _ignite() -> void:
 	var result: Dictionary = state.ignite()
 	world.set_fire(1.0)
 	world.play_fx("steam_puff", world.boiler_pos + Vector3(0.8, 5.0, -0.4), 2.4, 1.0 / speed)
-	_sfx("ignite")
+	sfx("ignite")
 	await _wait(0.45)
 	# 第一步：盤面照預告滑動。整排鏗一聲滑過去，被推出去的零件掉下去。
 	if not result.shifts.is_empty():
@@ -1097,7 +1096,7 @@ func _ignite() -> void:
 			world.set_glow(nodes[uid], 0.0)
 			world.set_running(nodes[uid], 0.0)
 		world.flash_arrows()
-		_sfx("shift")
+		sfx("shift")
 		world.shake(0.12, 0.45 / speed)
 		_sync_nodes()
 		for entry in result.shifts:
@@ -1107,7 +1106,7 @@ func _ignite() -> void:
 				if int(event.pts) != 0:
 					shown_score += int(event.pts)
 					world.popup(world.cell_pos(int(event.cell)), "+%d" % int(event.pts), Hud.AMBER)
-					_sfx("tick")
+					sfx("tick")
 		await _wait(0.9)
 		world.set_arrows([])
 	else:
@@ -1119,7 +1118,7 @@ func _ignite() -> void:
 		if cell >= 0:
 			cell_nodes[cell] = nodes[uid]
 	world.set_boiler_running(true)
-	_sfx("gears", 1.0, -6.0)
+	sfx("gears", 1.0, -6.0)
 	await _wait(0.3)
 	var tick := 0
 	var events: Array = result.events
@@ -1138,7 +1137,7 @@ func _ignite() -> void:
 		if pts != 0:
 			shown_score += pts
 			# 連鎖越長，叮聲的音調越高。
-			_sfx("bell" if part.id in ["bell", "chime"] else "tick", minf(0.85 + 0.04 * tick, 1.6))
+			sfx("bell" if part.id in ["bell", "chime"] else "tick", minf(0.85 + 0.04 * tick, 1.6))
 			tick += 1
 			world.popup(world.cell_pos(cell), "+%d" % pts, Hud.AMBER)
 			world.play_fx("sparks", world.cell_pos(cell) + Vector3(0.0, 0.0, 0.5), 1.6, 0.5 / speed)
@@ -1146,13 +1145,11 @@ func _ignite() -> void:
 	shown_score = state.score
 	await _wait(0.7)
 	if not result.passed:
-		_sfx("fail")
+		sfx("fail")
 		_lose()
 		return
-	_sfx("pass")
-	_sfx("steam")
-	# 過關：鐘塔裝上一段。
-	world.show_segment(state.round_no)
+	sfx("pass")
+	sfx("steam")
 	world.play_fx("steam_puff", world.boiler_pos + Vector3(1.4, 5.2, -0.4), 2.8, 1.2 / speed)
 	await _wait(0.6)
 	if state.phase == "won":
@@ -1192,10 +1189,10 @@ func _toggle_pick(index: int) -> void:
 	read_offer = index
 	if picked.has(index):
 		picked.erase(index)
-		_sfx("take")
+		sfx("take")
 	elif picked.size() < state.picks_needed():
 		picked.append(index)
-		_sfx("place")
+		sfx("place")
 	else:
 		_say(T.t("You can only take %d.") % state.picks_needed())
 
@@ -1210,7 +1207,7 @@ func _confirm_pick() -> void:
 	for index in picked:
 		taken[index] = state.offers[index]
 	state.choose(picked)
-	_sfx("ui")
+	sfx("ui")
 	for k in offer_nodes.size():
 		var node: Node3D = offer_nodes[k]
 		if taken.has(k):
@@ -1351,8 +1348,6 @@ func _snap(folder: String, shot_name: String) -> void:
 func debug_shots(folder: String) -> void:
 	await _snap(folder, "01_title")
 	world.set_pose("game")
-	for n in range(1, 9):
-		world.show_segment(n)
 	world.set_dawn(1.0)
 	world.set_clock(6.0)
 	await get_tree().create_timer(1.0).timeout
@@ -1428,7 +1423,7 @@ func debug_demo(style: String) -> void:
 			await get_tree().create_timer(0.45).timeout
 			nodes[part.uid].set_meta("cell", i)
 			held_uid = -1
-			_sfx("place")
+			sfx("place")
 			await get_tree().create_timer(0.2).timeout
 		hover_cell = -1
 		hover_locked = false
