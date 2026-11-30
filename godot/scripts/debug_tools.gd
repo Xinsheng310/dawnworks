@@ -195,7 +195,7 @@ func _demo(style: String) -> void:
 			await get_tree().create_timer(0.45).timeout
 			main.nodes[part.uid].set_meta("cell", i)
 			main.held_uid = -1
-			main.sfx("place")
+			main.audio.play("place")
 			await get_tree().create_timer(0.2).timeout
 		main.hover_cell = -1
 		main.hover_locked = false

@@ -51,7 +51,7 @@ func open_pause() -> void:
 	main.held_uid = -1
 	main.preview_on = false
 	_from = ""
-	main.sfx("ui")
+	main.audio.play("ui")
 	open("pause")
 	Engine.time_scale = 0.0
 
@@ -137,10 +137,10 @@ func action(act: String) -> void:
 	match act:
 		"up":
 			hud.menu_index = posmod(hud.menu_index - 1, items.size())
-			main.sfx("ui", 1.1, -6.0)
+			main.audio.play("ui", 1.1, -6.0)
 		"down":
 			hud.menu_index = posmod(hud.menu_index + 1, items.size())
-			main.sfx("ui", 1.1, -6.0)
+			main.audio.play("ui", 1.1, -6.0)
 		"left", "prev":
 			_adjust(id, -1)
 		"right", "next":
@@ -179,10 +179,10 @@ func click() -> void:
 
 func back() -> void:
 	if which == "settings":
-		main.sfx("ui")
+		main.audio.play("ui")
 		open(_from if _from != "" else "title")
 	elif which == "pause":
-		main.sfx("ui")
+		main.audio.play("ui")
 		close()
 
 
@@ -197,39 +197,39 @@ func _adjust(id: String, step: int) -> void:
 		_:
 			return
 	SaveStore.apply_settings(main.brightness_mat)
-	main.sfx("ui")
+	main.audio.play("ui")
 
 
 func _pick(id: String) -> void:
 	match id:
 		"continue":
-			main.sfx("ui")
+			main.audio.play("ui")
 			main.continue_run()
 		"new":
 			# 有存檔時要按兩次，免得不小心蓋掉
 			if _save_hour != "" and not _is_armed("new"):
 				_arm("new")
-				main.sfx("ui")
+				main.audio.play("ui")
 				return
-			main.sfx("ui")
+			main.audio.play("ui")
 			main.start_run(true)
 		"settings":
-			main.sfx("ui")
+			main.audio.play("ui")
 			_from = which
 			open("settings")
 		"back":
 			back()
 		"resume":
-			main.sfx("ui")
+			main.audio.play("ui")
 			close()
 		"restart":
 			if not _is_armed("restart"):
 				_arm("restart")
-				main.sfx("ui")
+				main.audio.play("ui")
 				return
 			main.start_run(false)
 		"quit":
-			main.sfx("ui")
+			main.audio.play("ui")
 			close()
 			main.enter_title()
 		"language":
@@ -240,4 +240,4 @@ func _pick(id: String) -> void:
 		"volume", "brightness":
 			SaveStore.adjust(id, 1, true)
 			SaveStore.apply_settings(main.brightness_mat)
-			main.sfx("ui")
+			main.audio.play("ui")

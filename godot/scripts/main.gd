@@ -16,6 +16,7 @@ const DebugTools = preload("res://scripts/debug_tools.gd")
 const Menu = preload("res://scripts/menu.gd")
 const SaveStore = preload("res://scripts/save_store.gd")
 const PlayerInput = preload("res://scripts/player_input.gd")
+const Audio = preload("res://scripts/audio.gd")
 
 const VIEW := Vector2i(640, 360)
 const VIEW_FRONT := Vector2i(1280, 720)   # 零件那一層用完整的解析度，所以零件比背景清楚
@@ -52,14 +53,13 @@ var key_offer := 1
 var key_zone := "board"          # 鍵盤、手把的游標在哪一區："board" 面板、"hand" 桌上那一排
 var key_hand := 0                # 游標在桌上那一排的第幾個
 var menus: Menu                  # 主畫面、設定、暫停選單
+var audio: Audio                 # 背景聲與音效
 var brightness_mat: ShaderMaterial   # 蓋在整個畫面上的亮度 shader
 var picked: Array[int] = []      # 選零件時已經選取的位置
 var read_offer := -1             # 最後點到的零件（下方黑邊顯示它的說明；手機沒有游標，靠這個）
 var preview_on := false          # 正在預覽滑動後的樣子（按上方的預覽按鈕切換，鍵盤是 V）
 var _lamps_preview := false      # 燈號目前是不是畫在「滑動之後」的位置
 var _preview := {}               # run_state.preview() 的結果，盤面有變動時重算
-var _audio := {}
-var _players: Array[AudioStreamPlayer] = []
 
 
 func _ready() -> void:
@@ -117,6 +117,8 @@ func _ready() -> void:
 	add_child(hud)
 	menus = Menu.new()
 	menus.main = self
+	audio = Audio.new()
+	add_child(audio)
 	var player_input := PlayerInput.new()
 	player_input.main = self
 	add_child(player_input)
@@ -138,7 +140,6 @@ func _ready() -> void:
 	tools.main = self
 	add_child(tools)
 	SaveStore.apply_settings(brightness_mat)
-	_start_ambience()
 	enter_title()
 	_warm_up()
 
@@ -238,7 +239,7 @@ func continue_run() -> void:
 func reset_tutorial() -> void:
 	for flag in ["tut_basic", "tut_pick", "tut_shift"]:
 		T.set_flag(flag, false)
-	sfx("ui")
+	audio.play("ui")
 
 
 func _lose() -> void:
@@ -300,7 +301,7 @@ func _show_round() -> void:
 	world.set_jam(state.board.jam_center)
 	world.set_clock(float(state.round_no) + 21.0)
 	if state.round_no > 1:
-		sfx("hour", 1.0, -4.0)
+		audio.play("hour", 1.0, -4.0)
 	_sync_nodes()
 	_refresh_power()
 	world.set_arrows(state.shifts)
@@ -789,7 +790,7 @@ func _hand_action(action: String) -> void:
 			held_uid = -1 if uid == held_uid else uid
 			if held_uid >= 0:
 				key_zone = "board"           # 拿起來之後回到面板上剛才那一格，選要放哪裡
-				sfx("take")
+				audio.play("take")
 
 
 ## 從面板走到桌上那一排：停在畫面上最靠近游標那一格的零件上。
@@ -812,7 +813,7 @@ func _cycle_held(step: int) -> void:
 	k = 0 if k < 0 else posmod(k + step, state.hand.size())
 	held_uid = state.hand[k].uid
 	key_hand = k
-	sfx("ui")
+	audio.play("ui")
 
 
 ## 點火要按兩次，免得不小心按到就把這一班賠掉。
@@ -825,7 +826,7 @@ func _ignite_pressed() -> void:
 		_ignite()
 	else:
 		_armed_until = now + 4.0
-		sfx("ui")
+		audio.play("ui")
 
 
 ## 這回合可不可以預覽滑動：要在擺放階段、有排會滑動、而且不是停電。
@@ -839,13 +840,13 @@ func _toggle_preview() -> void:
 		return
 	preview_on = not preview_on
 	held_uid = -1
-	sfx("ui")
+	audio.play("ui")
 
 
 ## 切換英文／繁體中文，並把已經顯示在畫面上的大字換成新的語言。
 func toggle_language() -> void:
 	T.toggle()
-	sfx("ui")
+	audio.play("ui")
 	match phase:
 		"title":
 			hud.banner = T.t("DAWNWORKS")
@@ -930,7 +931,7 @@ func _drop_held() -> void:
 		return
 	if state.place(_hand_index(held_uid), hover_cell):
 		held_uid = -1
-		sfx("drop" if how == "replace" else "place", randf_range(0.92, 1.08))
+		audio.play("drop" if how == "replace" else "place", randf_range(0.92, 1.08))
 		_sync_nodes()
 		_refresh_power()
 
@@ -942,56 +943,12 @@ func _take(cell: int) -> void:
 		_say(T.t("Old parts stay. Hang a new part over one to replace it."))
 		return
 	held_uid = part.uid
-	sfx("take")
+	audio.play("take")
 	_sync_nodes()
 	_refresh_power()
 
 
 ## 機房的環境聲：一直循環，音量很小。沒有檔案就不出聲。
-func _start_ambience() -> void:
-	var path := "res://assets/audio/ambience.ogg"
-	if not ResourceLoader.exists(path):
-		return
-	var stream := load(path) as AudioStreamOggVorbis
-	if stream == null:
-		return
-	stream.loop = true
-	var player := AudioStreamPlayer.new()
-	player.stream = stream
-	player.volume_db = -14.0
-	add_child(player)
-	player.play()
-
-
-## 播放音效。檔案放在 assets/audio/<名稱>.ogg 或 .wav；沒有檔案就不出聲。
-func sfx(sound: String, pitch := 1.0, volume_db := 0.0) -> void:
-	if not _audio.has(sound):
-		_audio[sound] = null
-		for ext in ["ogg", "wav", "mp3"]:
-			var path := "res://assets/audio/%s.%s" % [sound, ext]
-			if ResourceLoader.exists(path):
-				_audio[sound] = load(path)
-				break
-	var stream: AudioStream = _audio[sound]
-	if stream == null:
-		return
-	var player: AudioStreamPlayer = null
-	for candidate in _players:
-		if not candidate.playing:
-			player = candidate
-			break
-	if player == null:
-		if _players.size() >= 12:
-			return
-		player = AudioStreamPlayer.new()
-		add_child(player)
-		_players.append(player)
-	player.stream = stream
-	player.pitch_scale = pitch
-	player.volume_db = volume_db
-	player.play()
-
-
 func _say(text: String) -> void:
 	note = text
 	_note_until = Time.get_ticks_msec() / 1000.0 + 3.0
@@ -1014,7 +971,7 @@ func _ignite() -> void:
 	var result: Dictionary = state.ignite()
 	world.set_fire(1.0)
 	world.play_fx("steam_puff", world.boiler_pos + Vector3(0.8, 5.0, -0.4), 2.4, 1.0 / speed)
-	sfx("ignite")
+	audio.play("ignite")
 	await _wait(0.45)
 	# 第一步：盤面照預告滑動。整排鏗一聲滑過去，被推出去的零件掉下去。
 	if not result.shifts.is_empty():
@@ -1022,7 +979,7 @@ func _ignite() -> void:
 			world.set_glow(nodes[uid], 0.0)
 			world.set_running(nodes[uid], 0.0)
 		world.flash_arrows()
-		sfx("shift")
+		audio.play("shift")
 		world.shake(0.12, 0.45 / speed)
 		_sync_nodes()
 		for entry in result.shifts:
@@ -1032,7 +989,7 @@ func _ignite() -> void:
 				if int(event.pts) != 0:
 					shown_score += int(event.pts)
 					world.popup(world.cell_pos(int(event.cell)), "+%d" % int(event.pts), Hud.AMBER)
-					sfx("tick")
+					audio.play("tick")
 		await _wait(0.9)
 		world.set_arrows([])
 	else:
@@ -1044,7 +1001,7 @@ func _ignite() -> void:
 		if cell >= 0:
 			cell_nodes[cell] = nodes[uid]
 	world.set_boiler_running(true)
-	sfx("gears", 1.0, -6.0)
+	audio.play("gears", 1.0, -6.0)
 	await _wait(0.3)
 	var tick := 0
 	var events: Array = result.events
@@ -1063,7 +1020,7 @@ func _ignite() -> void:
 		if pts != 0:
 			shown_score += pts
 			# 連鎖越長，叮聲的音調越高。
-			sfx("bell" if part.id in ["bell", "chime"] else "tick", minf(0.85 + 0.04 * tick, 1.6))
+			audio.play("bell" if part.id in ["bell", "chime"] else "tick", minf(0.85 + 0.04 * tick, 1.6))
 			tick += 1
 			world.popup(world.cell_pos(cell), "+%d" % pts, Hud.AMBER)
 			world.play_fx("sparks", world.cell_pos(cell) + Vector3(0.0, 0.0, 0.5), 1.6, 0.5 / speed)
@@ -1071,11 +1028,11 @@ func _ignite() -> void:
 	shown_score = state.score
 	await _wait(0.7)
 	if not result.passed:
-		sfx("fail")
+		audio.play("fail")
 		_lose()
 		return
-	sfx("pass")
-	sfx("steam")
+	audio.play("pass")
+	audio.play("steam")
 	world.play_fx("steam_puff", world.boiler_pos + Vector3(1.4, 5.2, -0.4), 2.8, 1.2 / speed)
 	await _wait(0.6)
 	if state.phase == "won":
@@ -1115,10 +1072,10 @@ func _toggle_pick(index: int) -> void:
 	read_offer = index
 	if picked.has(index):
 		picked.erase(index)
-		sfx("take")
+		audio.play("take")
 	elif picked.size() < state.picks_needed():
 		picked.append(index)
-		sfx("place")
+		audio.play("place")
 	else:
 		_say(T.t("You can only take %d.") % state.picks_needed())
 
@@ -1133,7 +1090,7 @@ func _confirm_pick() -> void:
 	for index in picked:
 		taken[index] = state.offers[index]
 	state.choose(picked)
-	sfx("ui")
+	audio.play("ui")
 	for k in offer_nodes.size():
 		var node: Node3D = offer_nodes[k]
 		if taken.has(k):
