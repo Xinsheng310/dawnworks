@@ -53,17 +53,28 @@ Or open `godot/project.godot` in the Godot editor and press Play.
 ```
 godot/            The game project
   scripts/
-    parts.gd        Part and variant data. All part values live here.
-    board.gd        Board rules: power flow, scoring, the shift. Pure data, no scene.
-    run_state.gd    One night: hours, targets, faults, the crate, save data. Pure data.
-    bot.gd          Greedy auto-player used by tests and balance simulation.
-    main.gd         Builds the scene, handles input, plays out the rules' results.
-    world.gd        The 3D engine room: camera, lights, parts, effects playback.
-    hud.gd          On-screen text, buttons and menus.
-    menu.gd         Title, settings and pause menus.
-    save_store.gd   Night save, best records, volume and brightness.
-    texts.gd        English / Traditional Chinese text and the settings file.
-    debug_tools.gd  Automated tests, simulation, screenshots.
+    # Rules (pure data, no scene: tested and simulated headless)
+    parts.gd          Part and variant data. All part values live here.
+    board.gd          Board rules: power flow, scoring, the shift.
+    run_state.gd      One night: hours, targets, faults, the crate, save data.
+    bot.gd            Greedy auto-player used by tests and balance simulation.
+    # Game flow and interface
+    main.gd           Game flow and what each action does; hands results to the scene.
+    player_input.gd   Mouse, touch, keyboard, gamepad and stick -> actions.
+    menu.gd           Title, settings and pause menus.
+    hud.gd            On-screen text and buttons.
+    audio.gd          Ambience and sound effects.
+    save_store.gd     Night save, best records, volume and brightness.
+    texts.gd          English / Traditional Chinese text and the settings file.
+    # 3D scene
+    world.gd          Engine room, lights, camera, positions, clock, boiler.
+    part_models.gd    Part models, materials, outline, glow, spinning (world.parts).
+    board_marks.gd    Arrows, lamps, cursor, held-part ghost, jam marker (world.marks).
+    world_fx.gd       Steam / spark sprite sheets and score popups (world.fx).
+    warm_up.gd        Draws every material once behind the title to avoid first-use stutter.
+    # Verification
+    debug_tools.gd    Entry for --autotest / --sim / --shot / --demo, scripted play in the scene.
+    rule_tests.gd     Rule tests.
   assets/         Exported models, textures, sprite sheets, audio, font
 art/              Blender and Python scripts that rebuild every model and effect
 tools/            Test, simulation, screenshot and export scripts
