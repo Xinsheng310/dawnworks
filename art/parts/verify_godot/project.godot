@@ -1,0 +1,11 @@
+; 零件匯入檢查用的暫存專案設定。由 art/parts/verify.sh 複製到 build/parts_verify/。
+config_version=5
+
+[application]
+
+config/name="clock_shift_parts_verify"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
