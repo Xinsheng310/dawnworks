@@ -38,7 +38,7 @@ SOFTWARE.
 Applies to the game's own art:
   godot/assets/parts/, godot/assets/room/, godot/assets/fx/,
   godot/assets/tex/ (models, textures, sprite sheets),
-  and the images in docs/concept/ and docs/lookdev/.
+  and the images in media/.
 
 Copyright (c) 2026 Xinsheng
 

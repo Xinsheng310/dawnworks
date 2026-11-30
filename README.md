@@ -1,6 +1,6 @@
 # Dawnworks
 
-![Dawnworks](docs/itch/cover.png)
+![Dawnworks](media/cover.png)
 
 **Every hour, the machine shifts.**
 
@@ -12,7 +12,7 @@ You're the night technician in a clock tower's engine room. Hang parts on the wa
 
 **Play in the browser:** https://sailsnailgames.itch.io/dawnworks
 
-![The last hour of a night: ignite, chain, dawn](docs/itch/gif_dawn.gif)
+![The last hour of a night: ignite, chain, dawn](media/gif_dawn.gif)
 
 ## How it plays
 
@@ -64,7 +64,8 @@ godot/scripts/
 godot/assets/   Exported models, textures, sprite sheets, audio, font
 art/            Blender and Python scripts that rebuild every model, effect and the cover
 tools/          Test, simulation and export scripts
-docs/           Design notes and asset contract (in Traditional Chinese), itch page assets
+docs/           Asset contract for the model pipeline (in Traditional Chinese), credits
+media/          Cover and GIF used in this README
 ```
 
 ## How it was made
