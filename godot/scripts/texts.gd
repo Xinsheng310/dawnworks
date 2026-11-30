@@ -25,6 +25,7 @@ const ZH := {
 	"Score %d, target %d.  Click to try another night.": "分數 %d，目標 %d。點擊再試一晚。",
 	"Dawn. The clock runs again.": "天亮了，鐘重新走動。",
 	"THANK YOU FOR PLAYING": "感謝遊玩",
+	"Enjoyed it? Follow SailSnail Games on itch.io for our next game.": "喜歡的話，在 itch.io 追蹤 SailSnail Games，下一款遊戲出來就會通知你。",
 	"Made for GitHub Game Off 2026.  Click to work another night.": "GitHub Game Off 2026 參賽作品。點擊再值一晚。",
 	"NEXT HOUR: %s": "下個小時：%s",
 	"AFTER THE SHIFT": "滑動之後",

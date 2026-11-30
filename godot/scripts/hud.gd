@@ -35,6 +35,7 @@ var info_tags: Array = []      # 下方黑邊：名稱後面的分類標籤
 var info_text := ""            # 下方黑邊：一句說明（白色）
 var banner := ""               # 畫面中央的大字
 var banner_sub := ""           # 大字下面的小字
+var banner_note := ""          # 第三行（琥珀色）：結束畫面請玩家追蹤 SailSnail Games
 var banner_color := WHITE
 var title_mode := false        # 主畫面：大字放在畫面左邊
 var tags: Array = []           # 選零件的吊牌：[{pos: 視窗座標, title, hot, picked}]
@@ -162,9 +163,12 @@ func _draw() -> void:
 			draw_string(font, Vector2(80, 196), banner, HORIZONTAL_ALIGNMENT_LEFT, -1, 88, banner_color)
 			draw_string(font, Vector2(84, 248), banner_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 33, DIM)
 		else:
-			draw_rect(Rect2(0, 256, W, 156), Color(0, 0, 0, 0.72))
+			# 有第三行（結束畫面的追蹤呼籲）時，黑底往下加長
+			draw_rect(Rect2(0, 256, W, 156 if banner_note == "" else 196), Color(0, 0, 0, 0.72))
 			draw_string(font, Vector2(0, 332), banner, HORIZONTAL_ALIGNMENT_CENTER, W, 66, banner_color)
 			draw_string(font, Vector2(0, 386), banner_sub, HORIZONTAL_ALIGNMENT_CENTER, W, 33, WHITE)
+			if banner_note != "":
+				draw_string(font, Vector2(0, 430), banner_note, HORIZONTAL_ALIGNMENT_CENTER, W, 28, AMBER)
 
 	_draw_menu()
 	if loading:

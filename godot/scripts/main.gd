@@ -199,6 +199,7 @@ func _clear_scene() -> void:
 	world.set_lamp(1.0)
 	hud.banner = ""
 	hud.banner_sub = ""
+	hud.banner_note = ""
 	hud.tags = []
 	hud.top_center = ""
 
@@ -254,6 +255,7 @@ func _lose() -> void:
 	world.set_boiler_running(false)
 	hud.banner = T.t("THE CLOCK STOPPED AT %s") % state.hour()
 	hud.banner_sub = T.t("Score %d, target %d.  Click to try another night.") % [state.score, state.target()]
+	hud.banner_note = T.t("Enjoyed it? Follow SailSnail Games on itch.io for our next game.")
 	hud.banner_color = Hud.WHITE
 	busy = false
 
@@ -283,9 +285,11 @@ func _show_ending(step: String) -> void:
 	if step == "dawn":
 		hud.banner = "06:00"
 		hud.banner_sub = T.t("Dawn. The clock runs again.")
+		hud.banner_note = ""
 	else:
 		hud.banner = T.t("THANK YOU FOR PLAYING")
 		hud.banner_sub = T.t("Made for GitHub Game Off 2026.  Click to work another night.")
+		hud.banner_note = T.t("Enjoyed it? Follow SailSnail Games on itch.io for our next game.")
 
 
 # ---------------------------------------------------------------- 回合
@@ -877,6 +881,7 @@ func toggle_language() -> void:
 		"lost":
 			hud.banner = T.t("THE CLOCK STOPPED AT %s") % state.hour()
 			hud.banner_sub = T.t("Score %d, target %d.  Click to try another night.") % [state.score, state.target()]
+			hud.banner_note = T.t("Enjoyed it? Follow SailSnail Games on itch.io for our next game.")
 		"won":
 			_show_ending(_ending)
 
