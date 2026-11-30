@@ -8,7 +8,7 @@ extends RefCounted
 
 const SETTINGS_PATH := "user://clock_shift.cfg"     # 舊名稱留著，才讀得到已經存過的語言設定
 
-static var lang := "en"        # "en" 或 "zh"
+static var lang := "en"        # "en" 或 "zh"；預設英文
 static var flags := {}         # 記住的事（例如教學的哪些步驟已經教過），和語言存在同一個設定檔
 static var save_enabled := true   # 自動測試、示範時不寫設定檔
 static var values := {}        # 設定（音量、亮度）和最好成績，也存在同一個設定檔
@@ -215,7 +215,6 @@ static func load_settings() -> void:
 		if config.has_section("values"):
 			for key in config.get_section_keys("values"):
 				values[key] = config.get_value("values", key)
-	elif OS.get_locale_language() == "zh":
-		lang = "zh"
+	# 沒有存過設定（第一次玩）一律用英文，不看瀏覽器的語言；中文在「設定 → 語言」切換
 	if lang != "zh":
 		lang = "en"
