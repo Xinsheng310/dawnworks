@@ -60,6 +60,7 @@ var read_offer := -1             # 最後點到的零件（下方黑邊顯示它
 var preview_on := false          # 正在預覽滑動後的樣子（按上方的預覽按鈕切換，鍵盤是 V）
 var _lamps_preview := false      # 燈號目前是不是畫在「滑動之後」的位置
 var _preview := {}               # run_state.preview() 的結果，盤面有變動時重算
+var _new_best := false           # 這一晚的總分破了紀錄（結束畫面下方顯示）
 var _ending := ""                # 通關後的結尾畫面："dawn"（天亮）→ "thanks"（感謝遊玩）
 var _tut_rest := false           # 開局引導的第三步：兩個齒輪接好了，請玩家把桌上剩下的零件也掛上去
 
@@ -247,7 +248,7 @@ func reset_tutorial() -> void:
 func _lose() -> void:
 	phase = "lost"
 	SaveStore.clear_run()
-	SaveStore.record(state.round_no, false)
+	_new_best = SaveStore.record(state.round_no, false, state.night_total)
 	world.set_fire(0.05)
 	world.set_lamp(1.0)
 	world.set_boiler_running(false)
@@ -260,7 +261,7 @@ func _lose() -> void:
 func _win() -> void:
 	phase = "won"
 	SaveStore.clear_run()
-	SaveStore.record(state.round_no, true)
+	_new_best = SaveStore.record(state.round_no, true, state.night_total)
 	world.marks.set_arrows([])
 	world.set_clock(6.0)
 	var tween := create_tween()
@@ -1146,6 +1147,11 @@ func _update_hud() -> void:
 	hud.info_title = ""
 	hud.info_text = ""
 	hud.info_tags = []
+	if phase in ["won", "lost"]:
+		# 結束畫面：這一晚的總分和歷史最高分
+		hud.info_title = T.t("NEW BEST SCORE") if _new_best else T.t("NIGHT TOTAL")
+		hud.info_text = T.t("%d points tonight.  Best: %d") % [state.night_total, SaveStore.best_score()]
+		return
 	if phase == "pick":
 		var need := state.picks_needed()
 		var tags := []

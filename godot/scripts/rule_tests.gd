@@ -410,4 +410,17 @@ func run() -> void:
 			copy.begin_round()
 			same = live.shifts == copy.shifts and live.fault == copy.fault
 	check(same and played > 0, "存檔讀回後接著玩 %d 個小時，分數、滑動、故障和沒存檔的一模一樣" % played)
+	check(copy.night_total == live.night_total and live.night_total > 0, "整晚總分存檔讀回後也一樣（%d）" % live.night_total)
+	# 整晚總分 = 每次點火的分數加起來
+	var tally := RunState.new()
+	tally.start(5)
+	var sum := 0
+	for n in 3:
+		tally.begin_round()
+		Bot.place_all(tally)
+		sum += int(tally.ignite().score)
+		if tally.phase != "pick":
+			break
+		tally.choose(Bot.choose(tally, "chain"))
+	check(tally.night_total == sum and sum > 0, "整晚總分是每次點火分數的加總（%d）" % sum)
 	check(not RunState.new().from_save({}) and not RunState.new().from_save({"version": 99}), "壞掉的存檔不會被讀進來")

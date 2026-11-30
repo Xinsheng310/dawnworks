@@ -49,10 +49,20 @@ static func saved_hour() -> String:
 
 
 ## 一晚結束：更新最好成績（撐到第幾個小時、看過幾次天亮）。
-static func record(round_no: int, won: bool) -> void:
+## 記錄這一晚的結果。回傳 true 表示整晚總分破了紀錄。
+static func record(round_no: int, won: bool, night_total: int) -> bool:
 	T.set_value("best_round", maxi(T.get_value("best_round", 0), round_no + (1 if won else 0)))
 	if won:
 		T.set_value("dawns", T.get_value("dawns", 0) + 1)
+	var beat := night_total > best_score()
+	if beat:
+		T.set_value("best_score", night_total)
+	return beat
+
+
+## 歷史最高的整晚總分（還沒玩過是 0）。
+static func best_score() -> int:
+	return int(T.get_value("best_score", 0))
 
 
 ## 主畫面下方顯示的最好成績。
@@ -60,7 +70,8 @@ static func records_text() -> String:
 	var best := T.get_value("best_round", 0)
 	if best <= 0:
 		return ""
-	var text := T.t("Furthest: %s") % ("06:00" if best > RunState.ROUNDS else RunState.HOURS[best - 1])
+	var text := T.t("Best score: %d") % best_score() + "      "
+	text += T.t("Furthest: %s") % ("06:00" if best > RunState.ROUNDS else RunState.HOURS[best - 1])
 	var dawns := T.get_value("dawns", 0)
 	if dawns > 0:
 		text += "      " + T.t("Dawns seen: %d") % dawns

@@ -53,11 +53,13 @@ var placed_now: Array = []       # 這回合放上去的零件 uid（可以自�
 var replaced := {}               # 這回合被蓋掉的舊零件：格子 → 零件（收回新零件時要放回去）
 var bank := 0                    # 盤面推動時先拿到的分數（彈簧、滾輪）
 var score := 0
+var night_total := 0             # 這一晚每次點火的分數加起來（主畫面的最高分比的是它）
 var offers: Array = []
 
 
 func start(seed_value: int) -> void:
 	rng.seed = seed_value
+	night_total = 0
 	board = Board.new()
 	hand.clear()
 	carry.clear()
@@ -273,6 +275,7 @@ func ignite() -> Dictionary:
 				part.perm = int(part.perm) + 1
 	var result: Dictionary = board.ignite(true)
 	score = int(result.total) + bank
+	night_total += score
 	result["shifts"] = shift_report
 	result["bank"] = bank
 	result["score"] = score
@@ -357,6 +360,7 @@ func to_save() -> Dictionary:
 		"damp_bells": board.damp_bells, "rusted": Array(board.rusted), "jam_center": board.jam_center,
 		"hand": hand.duplicate(true), "carry": carry.duplicate(true), "fallen": fallen.duplicate(true),
 		"round_no": round_no, "fault": fault, "fault_plan": fault_plan.duplicate(true), "shifts": shifts.duplicate(true),
+		"night_total": night_total,
 	}
 
 
@@ -385,6 +389,7 @@ func from_save(data: Dictionary) -> bool:
 	fault = str(data.fault)
 	fault_plan = (data.fault_plan as Dictionary).duplicate(true)
 	shifts = (data.shifts as Array).duplicate(true)
+	night_total = int(data.get("night_total", 0))      # 舊的存檔沒有這一項，當成 0
 	rng.seed = int(data.rng_seed)
 	rng.state = int(data.rng_state)
 	Parts._next_uid = maxi(Parts._next_uid, int(data.next_uid))
