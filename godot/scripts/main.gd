@@ -60,6 +60,7 @@ var read_offer := -1             # 最後點到的零件（下方黑邊顯示它
 var preview_on := false          # 正在預覽滑動後的樣子（按上方的預覽按鈕切換，鍵盤是 V）
 var _lamps_preview := false      # 燈號目前是不是畫在「滑動之後」的位置
 var _preview := {}               # run_state.preview() 的結果，盤面有變動時重算
+var _tut_rest := false           # 開局引導的第三步：兩個齒輪接好了，請玩家把桌上剩下的零件也掛上去
 
 
 func _ready() -> void:
@@ -490,6 +491,7 @@ func _update_guide() -> void:
 	hud.guide = ""
 	hud.preview_blink = false
 	var target := -1
+	_tut_rest = false
 	if state != null and not busy:
 		if phase == "place" and state.round_no == 1 and not T.get_flag("tut_basic"):
 			var powered := 0 if _preview.is_empty() else (_preview.powered as Dictionary).size()
@@ -498,6 +500,11 @@ func _update_guide() -> void:
 				target = Board.idx(state.board.boiler_row, 0)
 			elif powered == 1:
 				hud.guide = T.t("Add a gear next to it.")
+				target = _guide_next_cell()
+			elif not state.hand.is_empty():
+				# 兩個齒輪接好了：掛上去的零件會一直留在面板上，所以請玩家把桌上的也用掉（不強迫，直接點火也可以）。
+				_tut_rest = true
+				hud.guide = T.t("Hang the rest too. Parts stay.")
 				target = _guide_next_cell()
 			else:
 				hud.guide = T.t("Press IGNITE to score.")
@@ -1181,6 +1188,9 @@ func _update_hud() -> void:
 	elif state.fault != "":
 		hud.info_title = T.t(str(RunState.FAULTS[state.fault].name))
 		hud.info_text = T.t(str(RunState.FAULTS[state.fault].desc))
+	elif _tut_rest:
+		hud.info_title = T.t("PARTS STAY")
+		hud.info_text = T.t("Hung parts stay on the panel and score again every hour. Use as many desk parts as you can.")
 	elif state.round_no == 1 and T.get_flag("tut_basic"):
 		hud.info_text = T.t("Take a part from the desk and hang it next to the boiler."
 				if state.board.ignite(false).powered.is_empty()
