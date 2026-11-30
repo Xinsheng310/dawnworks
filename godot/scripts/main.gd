@@ -188,9 +188,9 @@ func _clear_scene() -> void:
 	preview_on = false
 	world.show_crate(false)
 	world.set_dawn(0.0)
-	world.set_arrows([])
-	world.set_cell_lamps({})
-	world.set_jam(false)
+	world.marks.set_arrows([])
+	world.marks.set_cell_lamps({})
+	world.marks.set_jam(false)
 	world.set_boiler_running(false)
 	world.set_fire(0.15)
 	world.set_lamp(1.0)
@@ -259,11 +259,11 @@ func _win() -> void:
 	phase = "won"
 	SaveStore.clear_run()
 	SaveStore.record(state.round_no, true)
-	world.set_arrows([])
+	world.marks.set_arrows([])
 	world.set_clock(6.0)
 	var tween := create_tween()
 	tween.tween_method(world.set_dawn, 0.0, 1.0, 4.0 / speed)
-	world.play_fx("steam_puff", world.boiler_pos + Vector3(1.0, 3.5, 1.0), 5.0, 1.6)
+	world.fx.play("steam_puff", world.boiler_pos + Vector3(1.0, 3.5, 1.0), 5.0, 1.6)
 	await _wait(2.5)
 	hud.banner = "06:00"
 	hud.banner_sub = T.t("Dawn. The clock runs again.  Click to work another night.")
@@ -298,13 +298,13 @@ func _show_round() -> void:
 	world.set_fire(0.15)
 	world.set_boiler_running(false)
 	world.set_boiler_row(state.board.boiler_row)
-	world.set_jam(state.board.jam_center)
+	world.marks.set_jam(state.board.jam_center)
 	world.set_clock(float(state.round_no) + 21.0)
 	if state.round_no > 1:
 		audio.play("hour", 1.0, -4.0)
 	_sync_nodes()
 	_refresh_power()
-	world.set_arrows(state.shifts)
+	world.marks.set_arrows(state.shifts)
 	world.set_lamp(0.12 if state.fault == "blackout" else 1.0)
 	if state.fault != "":
 		hud.banner = T.t(str(RunState.FAULTS[state.fault].name))
@@ -363,7 +363,7 @@ func _drop_missing() -> void:
 func _node_for(part: Dictionary, spawn_at: Vector3) -> Node3D:
 	if nodes.has(part.uid):
 		return nodes[part.uid]
-	var node := world.make_part(part)
+	var node := world.parts.make_part(part)
 	node.position = spawn_at
 	world.add_child(node)
 	nodes[part.uid] = node
@@ -377,10 +377,10 @@ func _refresh_power() -> void:
 	for uid in nodes:
 		var node: Node3D = nodes[uid]
 		if int(node.get_meta("cell")) >= 0:
-			world.set_glow(node, 0.0)
-		world.set_rusted(node, state.board.rusted.has(uid))
+			world.parts.set_glow(node, 0.0)
+		world.parts.set_rusted(node, state.board.rusted.has(uid))
 		# 擺放階段齒輪不轉，只有點火之後才轉。
-		world.set_running(node, 0.0)
+		world.parts.set_running(node, 0.0)
 	_refresh_lamps()
 
 
@@ -393,7 +393,7 @@ func _refresh_lamps() -> void:
 			if part == null or not _preview.powered.has(int(part.uid)):
 				continue
 			lit[int(_preview.where[int(part.uid)]) if preview_on else i] = true
-	world.set_cell_lamps(lit)
+	world.marks.set_cell_lamps(lit)
 
 
 func _process(delta: float) -> void:
@@ -457,31 +457,31 @@ func _process(delta: float) -> void:
 		hud.preview_label = ""
 		hud.guide = ""
 		hud.preview_blink = false
-		world.set_cursor(-1)
-		world.hide_focus()
-		world.hide_ghost()
+		world.marks.set_cursor(-1)
+		world.marks.hide_focus()
+		world.marks.hide_ghost()
 		hud.pad_hints = [["A", T.t("Select")], ["B", T.t("Back")]] if menus.which != "title" else [["A", T.t("Select")]]
 
 
 ## 游標指著的東西用白色角框標出來；拿著零件時，游標那一格上出現它的半透明影子。
 func _update_focus() -> void:
 	if busy or state == null or preview_on:
-		world.hide_focus()
-		world.hide_ghost()
+		world.marks.hide_focus()
+		world.marks.hide_ghost()
 		return
 	if phase == "pick" and hover_offer >= 0 and hover_offer < offer_nodes.size():
-		world.set_focus(offer_nodes[hover_offer].position, 1.18 * offer_nodes[hover_offer].scale.x, World.OFFER_TILT)
+		world.marks.set_focus(offer_nodes[hover_offer].position, 1.18 * offer_nodes[hover_offer].scale.x, World.OFFER_TILT)
 	elif phase == "place" and hover_uid >= 0 and nodes.has(hover_uid):
 		var node: Node3D = nodes[hover_uid]
-		world.set_focus(node.position, 1.25 * node.scale.x, World.HAND_TILT)
+		world.marks.set_focus(node.position, 1.25 * node.scale.x, World.HAND_TILT)
 	elif phase == "place" and hover_cell >= 0 and (key_mode or held_uid >= 0 or state.board.cells[hover_cell] != null):
-		world.set_focus(world.cell_pos(hover_cell) + Vector3(0.0, 0.0, 0.5), 1.04)
+		world.marks.set_focus(world.cell_pos(hover_cell) + Vector3(0.0, 0.0, 0.5), 1.04)
 	else:
-		world.hide_focus()
+		world.marks.hide_focus()
 	if phase == "place" and held_uid >= 0 and hover_cell >= 0 and nodes.has(held_uid):
-		world.show_ghost(nodes[held_uid].get_meta("part"), hover_cell, state.can_put(hover_cell) != "")
+		world.marks.show_ghost(nodes[held_uid].get_meta("part"), hover_cell, state.can_put(hover_cell) != "")
 	else:
-		world.hide_ghost()
+		world.marks.hide_ghost()
 
 
 ## 開局引導。第一個小時一步一步教：放齒輪、再接一個、點火。第一次選零件、第一次滑動時各說明一次。
@@ -509,7 +509,7 @@ func _update_guide() -> void:
 			hud.guide = T.t("Pick 3. Point to read each.")
 	# 要放的格子：琥珀色的框一閃一閃。
 	var blink := int(Time.get_ticks_msec() / 400.0) % 2 == 0
-	world.set_cursor(target if (target >= 0 and blink) else -1)
+	world.marks.set_cursor(target if (target >= 0 and blink) else -1)
 
 
 ## 已經接到動力的零件旁邊，找一個空格給玩家接下一個（先找右邊）。
@@ -574,14 +574,14 @@ func _update_layout(delta: float) -> void:
 		node.position = node.position.lerp(target, blend)
 		node.rotation.x = lerp_angle(node.rotation.x, tilt, blend)
 		node.scale = node.scale.lerp(Vector3.ONE * scale, blend)
-		world.set_phase(node, odd)
-		world.set_shadow(node, cell >= 0 and node.position.z < World.PART_Z + 0.3)
+		world.parts.set_phase(node, odd)
+		world.parts.set_shadow(node, cell >= 0 and node.position.z < World.PART_Z + 0.3)
 		if cell < 0:
 			# 拿在手上的零件：外框變成琥珀色（和選零件時一樣），一眼看得出現在選的是哪個。
-			world.set_glow(node, 0.25 if uid == held_uid else (0.18 if uid == hover_uid else 0.0))
-			world.set_picked(node, uid == held_uid)
+			world.parts.set_glow(node, 0.25 if uid == held_uid else (0.18 if uid == hover_uid else 0.0))
+			world.parts.set_picked(node, uid == held_uid)
 		else:
-			world.set_picked(node, false)
+			world.parts.set_picked(node, false)
 
 
 ## 選零件時：選中的零件往前、往上移一點，黑框變成琥珀色，一眼看得出選了哪幾個。
@@ -595,7 +595,7 @@ func _update_offers(delta: float) -> void:
 		var target := world.crate_slot(k) + (Vector3(0.0, 0.3, 0.25) if chosen else (Vector3(0.0, 0.12, 0.1) if k == hover_offer else Vector3.ZERO))
 		node.position = node.position.lerp(target, blend)
 		node.scale = node.scale.lerp(Vector3.ONE * (1.12 if chosen else 1.0), blend)
-		world.set_picked(node, chosen)
+		world.parts.set_picked(node, chosen)
 
 
 # ---------------------------------------------------------------- 游標與操作
@@ -967,31 +967,31 @@ func _ignite() -> void:
 	busy = true
 	held_uid = -1
 	preview_on = false
-	world.set_cell_lamps({})
+	world.marks.set_cell_lamps({})
 	var result: Dictionary = state.ignite()
 	world.set_fire(1.0)
-	world.play_fx("steam_puff", world.boiler_pos + Vector3(0.8, 5.0, -0.4), 2.4, 1.0 / speed)
+	world.fx.play("steam_puff", world.boiler_pos + Vector3(0.8, 5.0, -0.4), 2.4, 1.0 / speed)
 	audio.play("ignite")
 	await _wait(0.45)
 	# 第一步：盤面照預告滑動。整排鏗一聲滑過去，被推出去的零件掉下去。
 	if not result.shifts.is_empty():
 		for uid in nodes:
-			world.set_glow(nodes[uid], 0.0)
-			world.set_running(nodes[uid], 0.0)
-		world.flash_arrows()
+			world.parts.set_glow(nodes[uid], 0.0)
+			world.parts.set_running(nodes[uid], 0.0)
+		world.marks.flash_arrows()
 		audio.play("shift")
 		world.shake(0.12, 0.45 / speed)
 		_sync_nodes()
 		for entry in result.shifts:
 			for fallen in entry.result.fell_from:
-				world.play_fx("steam_puff", world.cell_pos(int(fallen)) + Vector3(0.0, 0.0, 0.6), 1.8, 0.6 / speed)
+				world.fx.play("steam_puff", world.cell_pos(int(fallen)) + Vector3(0.0, 0.0, 0.6), 1.8, 0.6 / speed)
 			for event in entry.result.events:
 				if int(event.pts) != 0:
 					shown_score += int(event.pts)
-					world.popup(world.cell_pos(int(event.cell)), "+%d" % int(event.pts), Hud.AMBER)
+					world.fx.popup(world.cell_pos(int(event.cell)), "+%d" % int(event.pts), Hud.AMBER)
 					audio.play("tick")
 		await _wait(0.9)
-		world.set_arrows([])
+		world.marks.set_arrows([])
 	else:
 		_sync_nodes()   # 桌上沒用到的零件收回袋子
 	# 第二步：通電。
@@ -1013,17 +1013,17 @@ func _ignite() -> void:
 			continue
 		var part: Dictionary = node.get_meta("part")
 		var run_speed := 1.5 * world.cell_direction(cell)      # 相鄰的齒輪反方向轉，轉速都一樣才會一直咬合
-		world.set_glow(node, 0.9)
-		world.set_running(node, run_speed)
-		world.play_trigger(node, run_speed)
+		world.parts.set_glow(node, 0.9)
+		world.parts.set_running(node, run_speed)
+		world.parts.play_trigger(node, run_speed)
 		var pts := int(event.pts)
 		if pts != 0:
 			shown_score += pts
 			# 連鎖越長，叮聲的音調越高。
 			audio.play("bell" if part.id in ["bell", "chime"] else "tick", minf(0.85 + 0.04 * tick, 1.6))
 			tick += 1
-			world.popup(world.cell_pos(cell), "+%d" % pts, Hud.AMBER)
-			world.play_fx("sparks", world.cell_pos(cell) + Vector3(0.0, 0.0, 0.5), 1.6, 0.5 / speed)
+			world.fx.popup(world.cell_pos(cell), "+%d" % pts, Hud.AMBER)
+			world.fx.play("sparks", world.cell_pos(cell) + Vector3(0.0, 0.0, 0.5), 1.6, 0.5 / speed)
 		await _wait(step)
 	shown_score = state.score
 	await _wait(0.7)
@@ -1033,7 +1033,7 @@ func _ignite() -> void:
 		return
 	audio.play("pass")
 	audio.play("steam")
-	world.play_fx("steam_puff", world.boiler_pos + Vector3(1.4, 5.2, -0.4), 2.8, 1.2 / speed)
+	world.fx.play("steam_puff", world.boiler_pos + Vector3(1.4, 5.2, -0.4), 2.8, 1.2 / speed)
 	await _wait(0.6)
 	if state.phase == "won":
 		await _win()
@@ -1054,7 +1054,7 @@ func _enter_pick() -> void:
 	world.show_crate(true)
 	offer_nodes = []
 	for k in state.offers.size():
-		var node := world.make_part(state.offers[k])
+		var node := world.parts.make_part(state.offers[k])
 		node.position = world.crate_slot(k) + Vector3(0.0, 4.0, 0.0)
 		node.rotation.x = World.OFFER_TILT
 		world.add_child(node)
@@ -1097,8 +1097,8 @@ func _confirm_pick() -> void:
 			# 帶走的零件直接留在桌上，變成下一個小時的零件。
 			node.set_meta("cell", -1)
 			node.set_meta("slot", 0)
-			world.set_glow(node, 0.0)
-			world.set_picked(node, false)
+			world.parts.set_glow(node, 0.0)
+			world.parts.set_picked(node, false)
 			node.scale = Vector3.ONE
 			nodes[taken[k].uid] = node
 		else:
@@ -1130,7 +1130,7 @@ func _update_hud() -> void:
 			var chosen := picked.has(k)
 			tags.append({"pos": _screen_window(world.crate_slot(k)) + Vector2(0.0, 88.0),
 					"title": Parts.title(state.offers[k]), "hot": k == hover_offer, "picked": chosen})
-			world.set_glow(offer_nodes[k], 0.12 if chosen else (0.2 if k == hover_offer else 0.0))
+			world.parts.set_glow(offer_nodes[k], 0.12 if chosen else (0.2 if k == hover_offer else 0.0))
 		hud.tags = tags
 		hud.top_center = "" if picked.size() == need else "%s   %d / %d" % [T.t("PICK %d") % need, picked.size(), need]
 		# 下方黑邊：游標指到的零件；沒有游標（手機）就顯示最後點到的那個。
