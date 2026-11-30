@@ -124,8 +124,11 @@ func _process(delta: float) -> void:
 		var runner := _meta(node, "run_player") as AnimationPlayer
 		if runner == null:
 			continue
-		var at := fposmod(_spin_time * absf(speed), 2.0)
-		runner.seek(at if speed > 0.0 else 2.0 - at, true)
+		# 一圈的長度照動畫實際的長度（規格寫 2 秒，但匯出的檔案是 2.5 秒）。
+		# 寫死 2 秒的話，每轉到 2 秒就跳回開頭，轉動看起來會一直重來。
+		var cycle: float = node.get_meta("run_length", 2.0)
+		var at := fposmod(_spin_time * absf(speed), cycle)
+		runner.seek(at if speed > 0.0 else cycle - at, true)
 
 
 # ---------------------------------------------------------------- 場景與燈光
@@ -405,6 +408,7 @@ func _make_model(model: String) -> Node3D:
 			runner.play("run")
 			runner.pause()
 			holder.set_meta("run_player", runner)
+			holder.set_meta("run_length", anim.get_animation("run").length)
 	var phase := body.find_child("Phase", true, false)
 	if phase != null:
 		holder.set_meta("phase", phase)       # 注意：把資料設成 null 等於刪掉它，所以沒有就不要設
