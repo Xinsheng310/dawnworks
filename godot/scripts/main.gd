@@ -1,5 +1,6 @@
 extends Node
-## 遊戲的主流程：處理輸入，把規則（run_state.gd）的結果用場景（world.gd）和介面（hud.gd）演出來。
+## 遊戲的主流程：把操作（player_input.gd 翻成動作）套到規則（run_state.gd）上，
+## 再把結果用場景（world.gd）和介面（hud.gd）演出來。
 ##
 ## 畫面先畫在 640×360 的小畫面裡，再用最近點放大到整個視窗，做出低解析度的質感。
 ## 階段：title（主畫面）→ place（擺零件）→ 點火 → pick（選零件）→ 下一回合 … → won / lost。
@@ -14,6 +15,7 @@ const T = preload("res://scripts/texts.gd")
 const DebugTools = preload("res://scripts/debug_tools.gd")
 const Menu = preload("res://scripts/menu.gd")
 const SaveStore = preload("res://scripts/save_store.gd")
+const PlayerInput = preload("res://scripts/player_input.gd")
 
 const VIEW := Vector2i(640, 360)
 const VIEW_FRONT := Vector2i(1280, 720)   # 零件那一層用完整的解析度，所以零件比背景清楚
@@ -21,7 +23,6 @@ const START_PAN := 2.2                     # 開局時鏡頭從鐘面搖到工�
 const HOVER_HAND_PX := 24.0      # 游標離桌上零件多近算是指到
 const HOVER_CELL_PX := 19.0
 const TOUCH_REACH := 1.35        # 觸控時，手指比游標粗，指到的範圍放大
-const DRAG_PX := 8.0             # 按住拖超過這麼遠才算拖曳
 
 var view: SubViewport            # 背景層（機房），640×360
 var view_front: SubViewport      # 前景層（零件），1280×720、底是透明的，疊在背景上面
@@ -44,19 +45,14 @@ var hover_locked := false        # 截圖時用：不要讓游標改掉指定的
 var shown_score := 0
 var note := ""                   # 暫時顯示在下方黑邊的提醒
 var _note_until := 0.0
-var _press_pos := Vector2.ZERO
-var _pressing := false
 var _armed_until := 0.0          # 點火要按兩次：第一次按下後，在這個時間之前再按一次才會點火
 var key_mode := false            # 最後一次是用鍵盤或手把操作（游標改用方向鍵移動）
 var key_cell := 10               # 鍵盤游標所在的格子（一開始在鍋爐前面那格）
 var key_offer := 1
 var key_zone := "board"          # 鍵盤、手把的游標在哪一區："board" 面板、"hand" 桌上那一排
 var key_hand := 0                # 游標在桌上那一排的第幾個
-var _stick := Vector2i.ZERO      # 左搖桿現在推的方向（推到底才算）
-var _stick_next := 0.0           # 一直推著時，下一次再移動一格的時間
 var menus: Menu                  # 主畫面、設定、暫停選單
 var brightness_mat: ShaderMaterial   # 蓋在整個畫面上的亮度 shader
-var _stick_ready := {}           # 每支手把的搖桿有沒有回到中間過。有些手把在網頁上沒動時就回報 -1，不擋掉的話游標會一直往角落跑
 var picked: Array[int] = []      # 選零件時已經選取的位置
 var read_offer := -1             # 最後點到的零件（下方黑邊顯示它的說明；手機沒有游標，靠這個）
 var preview_on := false          # 正在預覽滑動後的樣子（按上方的預覽按鈕切換，鍵盤是 V）
@@ -121,6 +117,9 @@ func _ready() -> void:
 	add_child(hud)
 	menus = Menu.new()
 	menus.main = self
+	var player_input := PlayerInput.new()
+	player_input.main = self
+	add_child(player_input)
 
 	T.load_settings()
 	var args := OS.get_cmdline_user_args()
@@ -397,7 +396,6 @@ func _refresh_lamps() -> void:
 
 
 func _process(delta: float) -> void:
-	_read_stick()
 	hud.corner_label = "" if phase == "title" else T.t("MENU")
 	menus.update_hud()
 	if phase == "title":
@@ -534,34 +532,6 @@ func _guide_next_cell() -> int:
 
 
 ## 左搖桿：推到底移動一格，一直推著會連續移動（先等久一點，之後變快）。
-func _read_stick() -> void:
-	var v := Vector2.ZERO
-	for id in Input.get_connected_joypads():
-		var axis := Vector2(Input.get_joy_axis(id, JOY_AXIS_LEFT_X), Input.get_joy_axis(id, JOY_AXIS_LEFT_Y))
-		if axis.length() < 0.25:
-			_stick_ready[id] = true          # 搖桿回到中間過，之後推動才算數
-		if not _stick_ready.get(id, false):
-			continue
-		if axis.length() > v.length():
-			v = axis
-	var dir := Vector2i.ZERO
-	if v.length() > 0.6:
-		dir = Vector2i(signi(roundi(v.x)), 0) if absf(v.x) > absf(v.y) else Vector2i(0, signi(roundi(v.y)))
-	var now := Time.get_ticks_msec() / 1000.0
-	if dir == Vector2i.ZERO:
-		_stick = dir
-		return
-	if dir != _stick:
-		_stick = dir
-		_stick_next = now + 0.38
-	elif now >= _stick_next:
-		_stick_next = now + 0.13
-	else:
-		return
-	hud.pad = true
-	_key_action({Vector2i(0, -1): "up", Vector2i(0, 1): "down", Vector2i(-1, 0): "left", Vector2i(1, 0): "right"}[dir])
-
-
 ## 每個零件平順地移到它該在的位置：牆上的格子、桌上、或跟著游標。
 func _update_layout(delta: float) -> void:
 	if state == null:
@@ -630,7 +600,7 @@ func _update_offers(delta: float) -> void:
 # ---------------------------------------------------------------- 游標與操作
 
 ## 游標在 640×360 小畫面裡的位置。
-func _mouse() -> Vector2:
+func mouse_view() -> Vector2:
 	var root := get_viewport()
 	return root.get_mouse_position() * Vector2(VIEW) / root.get_visible_rect().size
 
@@ -669,7 +639,7 @@ func _update_hover() -> void:
 				key_zone = "board"
 				hover_cell = key_cell
 		return
-	var mouse := _mouse()
+	var mouse := mouse_view()
 	var reach := TOUCH_REACH if hud.touch else 1.0
 	if phase == "pick":
 		var best := 34.0 * reach
@@ -701,57 +671,14 @@ func _update_hover() -> void:
 	hover_boiler = hover_cell < 0 and Rect2(a, b - a).abs().has_point(mouse)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch:
-		hud.touch = true              # 有人用手指點了：切到手機的大字版面
-		hud.pad = false
-	if event is InputEventMouseMotion:
-		if (event as InputEventMouseMotion).relative.length() > 2.0:
-			key_mode = false
-			hud.pad = false
-	elif event is InputEventJoypadButton and event.pressed:
-		hud.pad = true
-		_key_action(JOY_ACTIONS.get((event as InputEventJoypadButton).button_index, ""))
-	if event is InputEventMouseButton:
-		key_mode = false
-		hud.pad = false
-		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				_pressing = true
-				_press_pos = _mouse()
-				_click()
-			elif _pressing:
-				_pressing = false
-				# 拖曳：按住桌上的零件拖到格子上放開，也算放下。
-				if _press_pos.distance_to(_mouse()) > DRAG_PX:
-					_update_hover()
-					_drop_held()
-		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
-			held_uid = -1
-	elif event is InputEventKey and event.pressed and not event.echo:
-		if (event as InputEventKey).keycode != KEY_G:
-			hud.pad = false
-		_key_action(KEY_ACTIONS.get((event as InputEventKey).keycode, ""))
-
-
-const KEY_ACTIONS := {
-	KEY_UP: "up", KEY_W: "up", KEY_DOWN: "down", KEY_S: "down", KEY_LEFT: "left", KEY_A: "left",
-	KEY_RIGHT: "right", KEY_D: "right", KEY_SPACE: "use", KEY_ENTER: "ignite", KEY_KP_ENTER: "ignite",
-	KEY_Q: "prev", KEY_E: "next", KEY_TAB: "next", KEY_ESCAPE: "escape", KEY_P: "pause", KEY_V: "preview",
-	KEY_T: "touch", KEY_G: "pad", KEY_F8: "reset_tutorial",
-}
-## 手把：A 拿起或放下、B 取消、Y 點火（按兩次）、X 預覽滑動、LB／RB 換桌上的零件、START 暫停選單。
-const JOY_ACTIONS := {
-	JOY_BUTTON_DPAD_UP: "up", JOY_BUTTON_DPAD_DOWN: "down", JOY_BUTTON_DPAD_LEFT: "left",
-	JOY_BUTTON_DPAD_RIGHT: "right", JOY_BUTTON_A: "use", JOY_BUTTON_Y: "ignite", JOY_BUTTON_B: "cancel",
-	JOY_BUTTON_LEFT_SHOULDER: "prev", JOY_BUTTON_RIGHT_SHOULDER: "next", JOY_BUTTON_START: "pause",
-	JOY_BUTTON_BACK: "pause", JOY_BUTTON_X: "preview",
-}
+## 滑鼠按住零件拖到格子上放開：和點格子放下一樣。
+func drop_dragged() -> void:
+	_update_hover()
+	_drop_held()
 
 
 ## 鍵盤和手把共用的操作。方向鍵移動游標，use 是放下或拿起，prev / next 換手上的零件，ignite 是點火。
-func _key_action(action: String) -> void:
+func handle_action(action: String) -> void:
 	if action == "touch":
 		hud.touch = not hud.touch       # 測試用：在電腦上切換手機的大字版面
 		return
@@ -930,7 +857,7 @@ func toggle_language() -> void:
 			hud.banner_sub = T.t("Dawn. The clock runs again.  Click to work another night.")
 
 
-func _click() -> void:
+func handle_click() -> void:
 	# 左上角的選單鈕（只有遊戲中才有）。
 	if hud.menu_button_rect.has_area() and hud.menu_button_rect.has_point(mouse_window()):
 		if not menus.is_open():
