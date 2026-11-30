@@ -28,6 +28,7 @@ const OFFER_TILT := deg_to_rad(-40.0)                 # 箱子裡的零件朝著
 const OUTLINE_W := 0.03                               # 零件黑框的粗細
 const FRONT := 2                                      # 前景層（VisualInstance3D.layers 的值）
 const BACK := 1
+const WARM := 4                                       # 暖機層：只有暖機用的小畫面看得到（見 warm_up）
 const GEAR_PHASE := deg_to_rad(15.0)                  # 相鄰兩格的齒輪差半個齒，才咬得起來
 const PIN_PHASE := deg_to_rad(45.0)                   # 傳動軸的針輪：相鄰格的齒正對過來時，針要轉 45 度夾住它
 const FRAME_EDGE := 2.69                              # 面板外框的中線（右、上、下）
@@ -88,6 +89,7 @@ var _hands := {}
 var _spinning := {}               # 正在轉的零件 → 轉速（正負是方向）
 var _spin_time := 0.0             # 所有齒輪共用的時間，這樣轉起來才會一直咬合
 var _boiler_row := 2
+var _warm_keep: Array[Node3D] = []   # 暖機畫過的東西（藏起來留著）：材質留著，shader 才不會被釋放、下次又要重新編譯
 
 
 func _ready() -> void:
@@ -193,7 +195,8 @@ func _build_room() -> void:
 	# 齒輪卡死（故障）時蓋在正中間那格上的鐵條。
 	_jam_marker = Node3D.new()
 	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Color(0.2, 0.18, 0.16)
+	iron.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # 不打光：和箭頭、燈號同一種 shader，暖機少編譯一種
+	iron.albedo_color = Color(0.13, 0.12, 0.1)
 	for angle in [45.0, -45.0]:
 		var bar := MeshInstance3D.new()
 		var box := BoxMesh.new()
@@ -252,7 +255,7 @@ func _build_lights() -> void:
 	_dawn_light.position = CLOCK_CENTER + Vector3(-3.0, 1.0, 6.0)
 	add_child(_dawn_light)
 	for light: Light3D in [_key, _desk_light, _pick_light, _fire_light, _dawn_light]:
-		light.light_cull_mask = FRONT
+		light.light_cull_mask = FRONT | WARM
 		# 燈自己也要放在前景層：鏡頭只畫前景層時，不在那一層的燈會被當成看不到而不照。
 		light.layers = FRONT
 	play_fx("steam_idle", Vector3(-4.3, 3.6, 0.9), 2.4, 1.6, true)
@@ -346,7 +349,8 @@ func _own_materials(node: Node) -> Array:
 			var m: StandardMaterial3D = source.duplicate() if source != null else StandardMaterial3D.new()
 			m.metallic = 0.1
 			m.roughness = 0.5
-			m.emission_enabled = false
+			m.emission_enabled = true       # 一直開著、不亮時強度 0：開關發光會變成另一個 shader，第一次點火時要重新編譯而卡住
+			m.emission_energy_multiplier = 0.0
 			m.emission = GLOW
 			if m.albedo_texture != null:
 				m.emission_texture = m.albedo_texture
@@ -529,7 +533,6 @@ func set_glow(node: Node3D, level: float) -> void:
 		return
 	node.set_meta("glow", level)
 	for m: StandardMaterial3D in node.get_meta("mats"):
-		m.emission_enabled = level > 0.0
 		m.emission_energy_multiplier = level * GLOW_GAIN
 
 
@@ -794,13 +797,7 @@ func show_ghost(part: Dictionary, cell: int, ok: bool) -> void:
 		_ghost = _make_model(Parts.DEFS[part.id].model)
 		if part.id == "shaft_v":
 			_ghost.get_node("Model").rotation.z = PI / 2.0
-		for shell in _ghost.find_children("*", "MeshInstance3D", true, false):
-			if shell.has_meta("shell"):
-				shell.visible = false
-		for m: StandardMaterial3D in _ghost.get_meta("mats"):
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.no_depth_test = true
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ghostify(_ghost)
 		add_child(_ghost)
 		_ghost_id = key
 	for m: StandardMaterial3D in _ghost.get_meta("mats"):
@@ -808,6 +805,17 @@ func show_ghost(part: Dictionary, cell: int, ok: bool) -> void:
 	_ghost.position = cell_pos(cell) + Vector3(0.0, 0.0, 0.02)
 	set_phase(_ghost, cell_odd(cell))
 	_ghost.visible = true
+
+
+## 把零件模型改成半透明的影子：不畫黑框、不打光、永遠畫在最上面。
+func _ghostify(node: Node3D) -> void:
+	for shell in node.find_children("*", "MeshInstance3D", true, false):
+		if shell.has_meta("shell"):
+			shell.visible = false
+	for m: StandardMaterial3D in node.get_meta("mats"):
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.no_depth_test = true
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
 func hide_ghost() -> void:
@@ -873,6 +881,22 @@ func hide_segments() -> void:
 
 ## 播放一張 4×4 的序列圖（Blender 算好的），播完自己消失。loop 為 true 時一直循環。
 func play_fx(file: String, at: Vector3, size: float, seconds: float, loop := false) -> Sprite3D:
+	var sprite := _fx_sprite(file, size)
+	if sprite == null:
+		return null
+	sprite.position = at
+	add_child(sprite)
+	var tween := sprite.create_tween()
+	if loop:
+		tween.set_loops()
+	tween.tween_method(func(f: float) -> void: sprite.frame = mini(int(f), 15), 0.0, 16.0, seconds)
+	if not loop:
+		tween.tween_callback(sprite.queue_free)
+	return sprite
+
+
+## 一張 4×4 序列圖的 Sprite3D（還沒加進場景）。沒有這張圖就回傳 null。
+func _fx_sprite(file: String, size: float) -> Sprite3D:
 	if not _fx_tex.has(file):
 		var path := "res://assets/fx/%s.png" % file
 		_fx_tex[file] = load(path) if ResourceLoader.exists(path) else null
@@ -887,20 +911,22 @@ func play_fx(file: String, at: Vector3, size: float, seconds: float, loop := fal
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sprite.shaded = false
 	sprite.pixel_size = size / (float(tex.get_width()) / 4.0)
-	sprite.position = at
 	sprite.layers = FRONT
-	add_child(sprite)
-	var tween := sprite.create_tween()
-	if loop:
-		tween.set_loops()
-	tween.tween_method(func(f: float) -> void: sprite.frame = mini(int(f), 15), 0.0, 16.0, seconds)
-	if not loop:
-		tween.tween_callback(sprite.queue_free)
 	return sprite
 
 
 ## 從零件上跳出來的分數。
 func popup(at: Vector3, text: String, color: Color) -> void:
+	var label := _popup_label(text, color)
+	label.position = at + Vector3(0.25, 0.3, 0.6)
+	add_child(label)
+	var tween := label.create_tween()
+	tween.tween_property(label, "position:y", label.position.y + 0.7, 0.7)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.7).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_callback(label.queue_free)
+
+
+func _popup_label(text: String, color: Color) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
 	label.font = font
@@ -912,13 +938,8 @@ func popup(at: Vector3, text: String, color: Color) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	label.position = at + Vector3(0.25, 0.3, 0.6)
 	label.layers = FRONT
-	add_child(label)
-	var tween := label.create_tween()
-	tween.tween_property(label, "position:y", label.position.y + 0.7, 0.7)
-	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.7).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tween.tween_callback(label.queue_free)
+	return label
 
 
 ## 時鐘的指針。玩家在鐘塔裡面，看到的是鐘面的背面。
@@ -929,3 +950,110 @@ func set_clock(hours: float) -> void:
 		return
 	hour_hand.rotation.z = TAU * fmod(hours, 12.0) / 12.0
 	minute_hand.rotation.z = TAU * fmod(hours, 1.0)
+
+
+# ---------------------------------------------------------------- 暖機
+
+## 瀏覽器第一次畫某一種材質時要先讀檔、編譯 shader，那一幀會卡住（開局、第一次點火、第一次開箱子最明顯）。
+## 主畫面出現之後，在一個看不見的小畫面裡，把遊戲中會用到的模型、材質、特效每一樣畫一次，一幀一樣，
+## 這些事就在玩家看主畫面時做完。畫過的東西藏起來留著：材質還在，shader 才不會被釋放、之後又要重新編譯。
+func warm_up() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	# 等主畫面真的畫出來、送到螢幕上之後才開始，不然主畫面會被拖慢
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var view := SubViewport.new()
+	view.size = Vector2i(128, 72)
+	view.world_3d = get_viewport().find_world_3d()
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(view)
+	var cam := Camera3D.new()
+	cam.fov = CAM_FOV
+	cam.near = 0.3
+	cam.far = 80.0
+	cam.cull_mask = FRONT | WARM      # 燈放在前景層，鏡頭要看得到那一層，燈才會照到暖機的東西
+	cam.environment = _env
+	view.add_child(cam)
+	cam.look_at_from_position(POSES.game[0], POSES.game[1])
+	cam.current = true
+	for step in _warm_steps():
+		if not is_inside_tree():
+			return
+		var node: Node3D = step.call()
+		if node == null:
+			continue
+		node.position = cell_pos(12)
+		_set_layers(node, WARM)
+		add_child(node)
+		await get_tree().process_frame
+		node.visible = false
+		_warm_keep.append(node)
+	view.queue_free()
+
+
+## 暖機要畫的東西：每一種零件（平常和拿著時的影子）、變體牌子、木箱、特效、跳出來的分數、
+## 面板上的影子、箭頭與燈號（不打光）、游標角框（永遠在最上面）。
+func _warm_steps() -> Array[Callable]:
+	var models := ["crate"]
+	for id in Parts.DEFS:
+		var model := str(Parts.DEFS[id].model)
+		if not models.has(model):
+			models.append(model)
+	var steps: Array[Callable] = []
+	# 各個鏡頭位置的霧氣圖先讀進來（第一次選零件時才讀會頓一下）
+	steps.append(func() -> Node3D:
+		for pose in POSES:
+			for kind in ["haze", "hazefire"]:
+				var key := "%s_%s" % [kind, pose]
+				if not _haze_tex.has(key):
+					var path := "res://assets/room/%s.png" % key
+					_haze_tex[key] = load(path) if ResourceLoader.exists(path) else null
+		return null)
+	# 同一種 shader 的東西放在同一幀：所有零件、所有零件的影子、所有牌子、所有特效各一幀
+	steps.append(func() -> Node3D: return _warm_group(models.map(func(model: String) -> Node3D: return _make_model(model))))
+	steps.append(func() -> Node3D:
+		return _warm_group(models.map(func(model: String) -> Node3D:
+			var node := _make_model(model)
+			_ghostify(node)
+			return node)))
+	steps.append(func() -> Node3D:
+		var badges := []
+		for variant in Parts.VARIANTS:
+			var badge_path := "res://assets/parts/badge_%s.glb" % variant
+			if ResourceLoader.exists(badge_path):
+				var badge := (load(badge_path) as PackedScene).instantiate() as Node3D
+				_own_materials(badge)
+				badges.append(badge)
+		return _warm_group(badges))
+	steps.append(func() -> Node3D:
+		return _warm_group(["steam_puff", "sparks", "steam_idle", "steam_leak"].map(func(file: String) -> Node3D: return _fx_sprite(file, 2.0))))
+	steps.append(func() -> Node3D: return _popup_label("+8", AMBER))
+	var unshaded := StandardMaterial3D.new()
+	unshaded.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var on_top := unshaded.duplicate() as StandardMaterial3D
+	on_top.no_depth_test = true
+	on_top.render_priority = 10
+	for m: Material in [_shadow_material(), unshaded, on_top]:
+		steps.append(func() -> Node3D:
+			var mesh := MeshInstance3D.new()
+			mesh.mesh = QuadMesh.new() if m == _shadow_mat else BoxMesh.new()
+			mesh.material_override = m
+			return mesh)
+	return steps
+
+
+## 把好幾個東西放進同一個節點（暖機一幀畫完）。
+func _warm_group(nodes: Array) -> Node3D:
+	var holder := Node3D.new()
+	for node in nodes:
+		if node != null:
+			holder.add_child(node)
+	return holder
+
+
+func _set_layers(node: Node, layers: int) -> void:
+	if node is VisualInstance3D:
+		(node as VisualInstance3D).layers = layers
+	for child in node.get_children():
+		_set_layers(child, layers)

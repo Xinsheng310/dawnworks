@@ -23,8 +23,8 @@ The twist: **the moment you ignite, the rows marked by arrows slide one socket f
 | Preview the board after the shift | PREVIEW SHIFT button | V | X |
 | Ignite (press twice) | IGNITE button or the boiler | Enter | Y |
 | Pick 3 of the 6 parts in the crate | Click to select, then TAKE THESE 3 | Arrows, Space to select, Enter to take | D-pad, A to select, Y to take |
-| Pause menu | MENU button | Esc / P | Start |
-| Switch language | Top-left button | L | Back |
+| Pause menu (works mid-animation too) | MENU button | Esc / P | Start / Back |
+| Switch language | Settings → Language | Settings → Language | Settings → Language |
 
 Rules in short:
 

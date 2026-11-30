@@ -39,6 +39,7 @@ const ZH := {
 	"Overwrites save": "會蓋掉存檔",
 	"SETTINGS": "設定",
 	"PAUSED": "暫停",
+	"LOADING": "載入中",
 	"RESUME": "繼續",
 	"RESTART NIGHT": "重開這一晚",
 	"TITLE SCREEN": "回主畫面",

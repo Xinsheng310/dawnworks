@@ -13,6 +13,7 @@ var _armed_until := 0.0
 var _tutorial_reset := false     # 剛按過「重看教學」（選項旁邊顯示已重設）
 var _save_hour := ""             # 存檔停在幾點，空字串是沒有存檔
 var _mouse := Vector2(-1.0, -1.0)   # 上一次看到的滑鼠位置
+var locked := false              # 剛打開遊戲、還在暖機：選單先不出現，也不接受操作
 
 
 func is_open() -> bool:
@@ -29,6 +30,7 @@ func open(menu: String) -> void:
 				back_to = k
 	if menu == "title":
 		_save_hour = SaveStore.saved_hour()
+		Engine.time_scale = 1.0
 	which = menu
 	main.hud.menu_index = back_to
 	_armed = ""
@@ -38,23 +40,27 @@ func open(menu: String) -> void:
 func close() -> void:
 	which = ""
 	main.hud.menu_items = []
+	Engine.time_scale = 1.0
 
 
-## 遊戲中打開暫停選單（演出中不行）。
+## 遊戲中打開暫停選單。演出中也可以：把時間停住（計時器、tween、動畫都跟著 Engine.time_scale），
+## 關掉選單時再讓時間繼續走，演出從停下的地方接著播。
 func open_pause() -> void:
-	if main.busy or is_open() or main.phase not in ["place", "pick", "won", "lost"]:
+	if is_open() or main.state == null or main.phase not in ["start", "place", "pick", "won", "lost"]:
 		return
 	main.held_uid = -1
 	main.preview_on = false
 	_from = ""
 	main._sfx("ui")
 	open("pause")
+	Engine.time_scale = 0.0
 
 
 ## 每一幀把選單交給 hud 畫，滑鼠有移動才跟著改選到的項目。
 func update_hud() -> void:
 	var hud = main.hud
-	hud.menu_items = _entries_for(which) if is_open() else []
+	hud.loading = locked and is_open()
+	hud.menu_items = _entries_for(which) if is_open() and not locked else []
 	hud.menu_center = which == "pause" or (which == "settings" and _from == "pause")
 	hud.menu_title = (T.t("PAUSED") if which == "pause" else T.t("SETTINGS")) if hud.menu_center else ""
 	if hud.menu_items.is_empty():
@@ -93,6 +99,13 @@ func _entries_for(menu: String) -> Array:
 			var saved := ""
 			if main.state != null and main.state.round_no > 0 and main.phase in ["place", "pick"]:
 				saved = T.t("Saved at %s") % main.state.hour()
+			# 演出到一半停住時，只能繼續或調設定：重開和回主畫面要等演出播完，
+			# 不然停住的演出之後還會接著跑，動到已經換掉的這一晚。
+			if main.busy:
+				return [
+					{"id": "resume", "label": T.t("RESUME")},
+					{"id": "settings", "label": T.t("SETTINGS")},
+				]
 			return [
 				{"id": "resume", "label": T.t("RESUME")},
 				{"id": "settings", "label": T.t("SETTINGS")},
@@ -112,6 +125,8 @@ func _entries_for(menu: String) -> Array:
 
 ## 鍵盤、手把在選單裡：上下選、A 確定、左右調數值、B 返回。
 func action(act: String) -> void:
+	if locked:
+		return
 	var items := _entries_for(which)
 	if items.is_empty():
 		return
@@ -138,6 +153,8 @@ func action(act: String) -> void:
 
 ## 滑鼠、手指點選單：點到哪一項就選哪一項；滑桿點左右兩格調整。暫停時點選單外面等於返回。
 func click() -> void:
+	if locked:
+		return
 	var hud = main.hud
 	var m: Vector2 = main._mouse_window()
 	var items := _entries_for(which)

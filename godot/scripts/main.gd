@@ -18,6 +18,7 @@ const SaveStore = preload("res://scripts/save_store.gd")
 
 const VIEW := Vector2i(640, 360)
 const VIEW_FRONT := Vector2i(1280, 720)   # 零件那一層用完整的解析度，所以零件比背景清楚
+const START_PAN := 2.2                     # 開局時鏡頭從鐘面搖到工作桌要幾秒
 const HOVER_HAND_PX := 24.0      # 游標離桌上零件多近算是指到
 const HOVER_CELL_PX := 19.0
 const TOUCH_REACH := 1.35        # 觸控時，手指比游標粗，指到的範圍放大
@@ -141,6 +142,15 @@ func _ready() -> void:
 	SaveStore.apply_settings(_brightness)
 	_start_ambience()
 	_enter_title()
+	_warm_up()
+
+
+## 主畫面出現後，背地裡把遊戲中會用到的模型、材質先畫一次（免得開局卡頓）。
+## 暖機時畫面會頓幾下，所以這段時間選單先不出現，顯示「載入中」，玩家就不會覺得卡。
+func _warm_up() -> void:
+	menus.locked = true
+	await world.warm_up()
+	menus.locked = false
 
 
 func _wait(seconds: float) -> void:
@@ -195,6 +205,7 @@ func _clear_scene() -> void:
 ## 開始新的一班。from_title 為 true 時鏡頭從鐘面搖到工作桌。
 func start_run(from_title: bool) -> void:
 	busy = true
+	phase = "start"                 # 開局演出中（鏡頭搖向工作桌）：已經可以暫停
 	menus.close()
 	_clear_scene()
 	hud.title_mode = false
@@ -202,7 +213,7 @@ func start_run(from_title: bool) -> void:
 	state.start(run_seed)
 	run_seed += 1
 	if from_title:
-		await world.move_camera("game", 3.2 / speed).finished
+		await world.move_camera("game", START_PAN / speed).finished
 	else:
 		world.set_pose("game")
 	await _begin_round()
@@ -217,11 +228,12 @@ func continue_run() -> void:
 		_say(T.t("The saved night could not be read."))
 		return
 	busy = true
+	phase = "start"
 	menus.close()
 	_clear_scene()
 	hud.title_mode = false
 	state = loaded
-	await world.move_camera("game", 3.2 / speed).finished
+	await world.move_camera("game", START_PAN / speed).finished
 	await _show_round()
 
 
@@ -728,7 +740,7 @@ func _unhandled_input(event: InputEvent) -> void:
 const KEY_ACTIONS := {
 	KEY_UP: "up", KEY_W: "up", KEY_DOWN: "down", KEY_S: "down", KEY_LEFT: "left", KEY_A: "left",
 	KEY_RIGHT: "right", KEY_D: "right", KEY_SPACE: "use", KEY_ENTER: "ignite", KEY_KP_ENTER: "ignite",
-	KEY_Q: "prev", KEY_E: "next", KEY_TAB: "next", KEY_ESCAPE: "escape", KEY_P: "pause", KEY_L: "language", KEY_V: "preview",
+	KEY_Q: "prev", KEY_E: "next", KEY_TAB: "next", KEY_ESCAPE: "escape", KEY_P: "pause", KEY_V: "preview",
 	KEY_T: "touch", KEY_G: "pad", KEY_F8: "reset_tutorial",
 }
 ## 手把：A 拿起或放下、B 取消、Y 點火（按兩次）、X 預覽滑動、LB／RB 換桌上的零件、START 暫停選單。
@@ -736,15 +748,12 @@ const JOY_ACTIONS := {
 	JOY_BUTTON_DPAD_UP: "up", JOY_BUTTON_DPAD_DOWN: "down", JOY_BUTTON_DPAD_LEFT: "left",
 	JOY_BUTTON_DPAD_RIGHT: "right", JOY_BUTTON_A: "use", JOY_BUTTON_Y: "ignite", JOY_BUTTON_B: "cancel",
 	JOY_BUTTON_LEFT_SHOULDER: "prev", JOY_BUTTON_RIGHT_SHOULDER: "next", JOY_BUTTON_START: "pause",
-	JOY_BUTTON_BACK: "language", JOY_BUTTON_X: "preview",
+	JOY_BUTTON_BACK: "pause", JOY_BUTTON_X: "preview",
 }
 
 
 ## 鍵盤和手把共用的操作。方向鍵移動游標，use 是放下或拿起，prev / next 換手上的零件，ignite 是點火。
 func _key_action(action: String) -> void:
-	if action == "language":
-		_toggle_language()
-		return
 	if action == "touch":
 		hud.touch = not hud.touch       # 測試用：在電腦上切換手機的大字版面
 		return
@@ -924,11 +933,9 @@ func _toggle_language() -> void:
 
 
 func _click() -> void:
-	# 左上角的鈕：主畫面是語言切換，遊戲中是選單。
-	if hud.lang_rect.has_point(_mouse_window()):
-		if phase == "title":
-			_toggle_language()
-		elif not menus.is_open():
+	# 左上角的選單鈕（只有遊戲中才有）。
+	if hud.lang_rect.has_area() and hud.lang_rect.has_point(_mouse_window()):
+		if not menus.is_open():
 			menus.open_pause()
 		else:
 			menus.back()

@@ -39,6 +39,7 @@ var banner_color := WHITE
 var title_mode := false        # 主畫面：大字放在畫面左邊
 var tags: Array = []           # 選零件的吊牌：[{pos: 視窗座標, title, hot, picked}]
 var fade := 0.0                # 整個畫面變黑的程度
+var loading := false           # 剛打開遊戲、還在暖機：選單的位置寫「載入中」
 
 var touch := false             # 觸控裝置：小字放大一級，吊牌和按鈕也跟著變大
 var pad := false               # 最後一次是用手把操作：按鈕上和上方畫出手把的按鍵
@@ -61,7 +62,7 @@ var preview_hot := false
 var preview_rect := Rect2()
 var lang_rect := Rect2()       # 左上角那顆鈕的範圍：主畫面是語言切換，遊戲中是選單
 var lang_hot := false          # 游標在那顆鈕上
-var corner_label := ""         # 左上角那顆鈕的字；空字串就寫語言（按了會換成的語言）
+var corner_label := ""         # 左上角那顆鈕的字；空字串就不畫這顆鈕
 
 # 選單（主畫面、設定、暫停）。main.gd 每一幀填 menu_items；這裡畫出來，並記下每一項的範圍給 main.gd 判斷點到哪裡。
 var menu_items: Array = []     # [{label, value（可以是空字串）, slider（左右可以調）}]
@@ -140,14 +141,15 @@ func _draw() -> void:
 	elif top_center != "":
 		draw_string(font, Vector2(0, 46), top_center, HORIZONTAL_ALIGNMENT_CENTER, W, 44, WHITE)
 
-	# 語言切換鈕：寫的是按了會換成的語言。遊戲中放在時間右邊，主畫面放在左上角。
-	var label := corner_label if corner_label != "" else T.other_language_label()
-	var label_x := 176.0 if show_status else MARGIN
-	var lang_size := small()
-	lang_rect = Rect2(label_x - 8.0, 8.0, text_width(label, lang_size) + 16.0, 44.0)
-	draw_rect(lang_rect, AMBER if lang_hot else DIM, false, 2.0)
-	draw_string(font, Vector2(label_x, 40.0 if touch else 38.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, lang_size,
-			AMBER if lang_hot else DIM)
+	# 選單鈕：遊戲中放在時間右邊。主畫面沒有這顆鈕（語言在設定裡切換）。
+	lang_rect = Rect2()
+	if corner_label != "":
+		var label_x := 176.0 if show_status else MARGIN
+		var lang_size := small()
+		lang_rect = Rect2(label_x - 8.0, 8.0, text_width(corner_label, lang_size) + 16.0, 44.0)
+		draw_rect(lang_rect, AMBER if lang_hot else DIM, false, 2.0)
+		draw_string(font, Vector2(label_x, 40.0 if touch else 38.0), corner_label, HORIZONTAL_ALIGNMENT_LEFT, -1, lang_size,
+				AMBER if lang_hot else DIM)
 
 	_draw_buttons()
 	_draw_guide()
@@ -165,6 +167,9 @@ func _draw() -> void:
 			draw_string(font, Vector2(0, 386), banner_sub, HORIZONTAL_ALIGNMENT_CENTER, W, 33, WHITE)
 
 	_draw_menu()
+	if loading:
+		var dots := ".".repeat(1 + int(Time.get_ticks_msec() / 400.0) % 3)
+		draw_string(font, Vector2(84, 330), T.t("LOADING") + dots, HORIZONTAL_ALIGNMENT_LEFT, -1, 33, DIM)
 
 	if fade > 0.0:
 		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, fade))
