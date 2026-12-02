@@ -1,6 +1,6 @@
 # Dawnworks
 
-![Dawnworks](media/cover.png)
+![Dawnworks](media/cover.gif)
 
 **Every hour, the machine shifts.**
 
